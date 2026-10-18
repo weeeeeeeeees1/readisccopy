@@ -1,12 +1,13 @@
 {
   "name": "relay-desktop",
-  "version": "0.1.4",
-  "description": "Relay desktop app (Electron) for Windows",
+  "version": "0.1.5",
+  "description": "Relay desktop app (Electron) for Windows and macOS",
   "main": "main.js",
   "author": "weswurld1",
   "scripts": {
     "start": "electron .",
-    "dist": "cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win"
+    "dist": "cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win",
+    "dist:mac": "cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac"
   },
   "devDependencies": {
     "cross-env": "^10.1.0",
@@ -27,6 +28,7 @@
     ],
     "compression": "maximum",
     "electronLanguages": [
+      "en",
       "en-US"
     ],
     "artifactName": "Relay-Setup.${ext}",
@@ -48,6 +50,26 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.social-networking",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Relay uses your microphone for voice chat.",
+        "NSCameraUsageDescription": "Relay uses your camera for video chat."
+      }
+    },
+    "dmg": {
+      "artifactName": "Relay-mac.${ext}"
     }
   },
   "dependencies": {

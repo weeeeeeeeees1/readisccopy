@@ -248,6 +248,8 @@ type Dialog =
 
 const DOWNLOAD_URL =
   "https://github.com/weswurld1/readisccopy/releases/latest/download/Relay-Setup.exe";
+const MAC_DOWNLOAD_URL =
+  "https://github.com/weswurld1/readisccopy/releases/latest/download/Relay-mac.dmg";
 const EMPTY_FRIENDS: FriendState = { friends: [], incoming: [], outgoing: [] };
 
 export default function ChatApp({
@@ -1069,6 +1071,9 @@ export default function ChatApp({
       </div>
       <a className="download-link" href={DOWNLOAD_URL}>
         <Icon name="download" size={13} /> Get the Windows app
+      </a>
+      <a className="download-link" href={MAC_DOWNLOAD_URL}>
+        <Icon name="download" size={13} /> Get the Mac app
       </a>
     </div>
   );

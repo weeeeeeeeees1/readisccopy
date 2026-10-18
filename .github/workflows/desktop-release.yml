@@ -1,0 +1,58 @@
+# Builds the Relay desktop installers (Windows .exe + macOS .dmg) and attaches
+# them to a GitHub Release. The website's download links point at
+# releases/latest/download/Relay-Setup.exe and Relay-mac.dmg, and the Windows
+# auto-updater reads latest.yml from the same release.
+#
+# Trigger: bump desktop/package.json "version", then push a matching tag:
+#   git tag v0.1.6 && git push origin v0.1.6
+name: Desktop release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist
+            files: |
+              desktop/dist/Relay-Setup.exe
+              desktop/dist/Relay-Setup.exe.blockmap
+              desktop/dist/latest.yml
+          - os: macos-latest
+            script: dist:mac
+            files: desktop/dist/Relay-mac.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run ${{ matrix.script }} -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: ${{ matrix.files }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          make_latest: true
+          files: installers/*

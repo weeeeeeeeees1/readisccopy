@@ -1,4 +1,4 @@
-# Relay Desktop (Windows, Electron)
+# Relay Desktop (Windows + macOS, Electron)
 
 A thin Electron shell that loads the hosted Relay web app. All features (chat,
 DMs, friends, voice) run against your live Vercel deployment, so the desktop app
@@ -49,6 +49,20 @@ on quit. Users never re-download manually after this version.
    - `latest.yml`  ← the update manifest electron-updater reads
 3. Create a GitHub release tagged `v<version>` and upload **all three**. The
    update check fails silently if `latest.yml` or the blockmap is missing.
+
+Or let CI do it: push the tag (`git tag v0.1.6 && git push origin v0.1.6`) and
+`.github/workflows/desktop-release.yml` builds the Windows files above plus the
+Mac `.dmg` and publishes them all to the release.
+
+## macOS build
+Mac builds must run on a Mac — the GitHub Actions workflow above uses a macOS
+runner, so you don't need one. To build locally on a Mac: `npm run dist:mac` →
+`dist/Relay-mac.dmg` (universal: Intel + Apple Silicon).
+
+The Mac app is ad-hoc signed but not notarized (that needs an Apple Developer
+account, $99/yr). First launch is blocked: open **System Settings → Privacy &
+Security → Open Anyway** (or `xattr -cr /Applications/Relay.app`). Auto-update
+is disabled on macOS for the same reason, so Mac users re-download new versions.
 
 ## Notes & caveats
 - **Windows SmartScreen:** unsigned apps show a "Windows protected your PC"

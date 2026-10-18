@@ -175,8 +175,9 @@ app.whenReady().then(() => {
   createWindow();
 
   // Auto-update from GitHub Releases (packaged builds only). Downloads a newer
-  // release in the background and installs it on next quit.
-  if (app.isPackaged) {
+  // release in the background and installs it on next quit. Skipped on macOS:
+  // Squirrel.Mac only updates apps signed with a paid Apple Developer ID.
+  if (app.isPackaged && process.platform !== "darwin") {
     autoUpdater.on("error", (err) => {
       console.error("auto-update error:", err?.message || err);
     });

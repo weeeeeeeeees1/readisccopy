@@ -6,6 +6,8 @@ import ClerkMode from "./ClerkMode";
 
 const DOWNLOAD_URL =
   "https://github.com/weswurld1/readisccopy/releases/latest/download/Relay-Setup.exe";
+const MAC_DOWNLOAD_URL =
+  "https://github.com/weswurld1/readisccopy/releases/latest/download/Relay-mac.dmg";
 
 // NEXT_PUBLIC_* is inlined at build time, so this is known on the client.
 const clerkEnabled = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -62,11 +64,15 @@ function NameMode() {
           <a className="download-btn" href={DOWNLOAD_URL}>
             ⬇ Download for Windows
           </a>
+          <a className="download-btn" href={MAC_DOWNLOAD_URL}>
+            ⬇ Download for macOS
+          </a>
           <p className="gate-note">
             Name-based identity (no password) — a demo, not secure. Anyone can
-            use any free name. The desktop download is a one-click Windows
-            installer (unsigned — click “More info → Run anyway” if SmartScreen
-            warns).
+            use any free name. The desktop apps are unsigned — on Windows click
+            “More info → Run anyway” if SmartScreen warns; on macOS, if it
+            won’t open, go to System Settings → Privacy &amp; Security → “Open
+            Anyway”.
           </p>
         </form>
       </div>
