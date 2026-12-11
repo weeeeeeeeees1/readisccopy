@@ -21,6 +21,9 @@ const AvatarEditor = dynamic(() => import("./components/AvatarEditor"), {
 const Avatar3D = dynamic(() => import("./components/Avatar3D"), {
   ssr: false,
 });
+const Hangout = dynamic(() => import("./components/Hangout"), {
+  ssr: false,
+});
 
 // ---- lightweight, XSS-safe markdown (bold/italic/strike/code/links) ----
 function renderPlain(text: string, key: number): ReactNode {
@@ -302,6 +305,7 @@ export default function ChatApp({
   const lastDmRef = useRef<string | null>(null);
   const lastServerRef = useRef<{ gid: string; id: string } | null>(null);
   const [dmSearch, setDmSearch] = useState("");
+  const [homeTab, setHomeTab] = useState<"hangout" | "friends">("hangout");
 
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [channels, setChannels] = useState<string[]>(["general"]);
@@ -1586,27 +1590,66 @@ export default function ChatApp({
             </div>
           </div>
         ) : view.type === "friends" ? (
-          <FriendsPanel
-            identity={identity}
-            friends={friends}
-            isOnline={isOnline}
-            avatars={avatars}
-            activities={activities}
-            openProfile={setProfile}
-            addInput={addInput}
-            setAddInput={setAddInput}
-            addFriend={addFriend}
-            addMsg={addMsg}
-            adding={adding}
-            addOk={addOk}
-            resetAddFeedback={() => {
-              setAddMsg("");
-              setAddOk(false);
-            }}
-            friendAction={friendAction}
-            openDM={(f) => setView({ type: "dm", id: f })}
-            onNewMessage={() => setRecipientPick(true)}
-          />
+          <div className="home-wrap">
+            <div className="home-tabs" role="tablist" aria-label="Home">
+              <button
+                role="tab"
+                aria-selected={homeTab === "hangout"}
+                className={`home-tab${homeTab === "hangout" ? " active" : ""}`}
+                onClick={() => setHomeTab("hangout")}
+              >
+                <Icon name="gamepad" size={16} /> Hangout
+              </button>
+              <button
+                role="tab"
+                aria-selected={homeTab === "friends"}
+                className={`home-tab${homeTab === "friends" ? " active" : ""}`}
+                onClick={() => setHomeTab("friends")}
+              >
+                <Icon name="users" size={16} /> Friends
+                {friends.incoming.length > 0 && (
+                  <span className="badge">{friends.incoming.length}</span>
+                )}
+              </button>
+            </div>
+
+            {homeTab === "hangout" ? (
+              <Hangout
+                me={identity}
+                myConfig={configs[identity]}
+                friends={friends.friends}
+                configs={configs}
+                statuses={statuses}
+                isOnline={isOnline}
+                onProfile={setProfile}
+                onDM={(f) => setView({ type: "dm", id: f })}
+                onAddFriend={() => setHomeTab("friends")}
+                active={homeTab === "hangout"}
+              />
+            ) : (
+              <FriendsPanel
+                identity={identity}
+                friends={friends}
+                isOnline={isOnline}
+                avatars={avatars}
+                activities={activities}
+                openProfile={setProfile}
+                addInput={addInput}
+                setAddInput={setAddInput}
+                addFriend={addFriend}
+                addMsg={addMsg}
+                adding={adding}
+                addOk={addOk}
+                resetAddFeedback={() => {
+                  setAddMsg("");
+                  setAddOk(false);
+                }}
+                friendAction={friendAction}
+                openDM={(f) => setView({ type: "dm", id: f })}
+                onNewMessage={() => setRecipientPick(true)}
+              />
+            )}
+          </div>
         ) : view.type === "voice" ? (
           live && inVoice ? (
             <div className="panel">
