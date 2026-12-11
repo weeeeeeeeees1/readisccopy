@@ -4,12 +4,14 @@
  * Relay Village — a retro, tile-based 2D pixel-art social hangout on Home.
  *
  * The player is the signed-in user's real avatar (their saved AvatarConfig);
- * the villagers are the user's REAL online friends, drawn from the same synced
- * avatar configs and presence. Clicking a friend opens their real profile or a
- * real DM. There is no fabricated activity and no fake people.
+ * the villagers are REAL people drawn from the same synced avatar configs.
+ * Clicking a friend opens their real profile or a real DM. There is no
+ * fabricated activity and no fake people.
  *
- * Others are shown at idle positions (presence-based) — live movement of other
- * players is a future multiplayer step, not part of this view.
+ * Movement is multiplayer when a PartyKit room is configured (villageHost):
+ * everyone in the friends-aware public room moves live, interpolated from the
+ * room's position stream. Without a room configured, friends who are online
+ * appear at idle positions (presence-based) as a graceful fallback.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,6 +21,7 @@ import {
   type AvatarConfig,
 } from "../lib/avatar";
 import { drawAvatar, SPRITE_H, type Facing } from "../lib/avatar2d";
+import { useVillageRoom } from "../lib/villageRoom";
 
 const SCALE = 4;
 const BOUND = 120;
@@ -37,6 +40,10 @@ type Villager = {
   y: number;
   online: boolean;
   status?: string;
+  dir: Facing;
+  flip: boolean;
+  moving: boolean;
+  isFriend: boolean;
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -108,6 +115,7 @@ export default function Hangout({
   onDM,
   onAddFriend,
   active,
+  villageHost,
 }: {
   me: string;
   myConfig?: AvatarConfig | string | null;
@@ -119,13 +127,37 @@ export default function Hangout({
   onDM: (h: string) => void;
   onAddFriend?: () => void;
   active: boolean;
+  villageHost?: string;
 }) {
   const myCfg = useMemo(
     () => sanitizeConfig(myConfig ?? null) ?? DEFAULT_AVATAR,
     [myConfig]
   );
 
+  const friendSet = useMemo(() => new Set(friends), [friends]);
+  const friendSetRef = useRef(friendSet);
+  friendSetRef.current = friendSet;
+  const statusesRef = useRef(statuses);
+  statusesRef.current = statuses;
+
+  // Live multiplayer room (when a PartyKit host is configured). Inert otherwise.
+  const multiplayer = !!villageHost;
+  const village = useVillageRoom({
+    me,
+    myConfig: myCfg,
+    enabled: multiplayer,
+    host: villageHost,
+  });
+  const sampleRef = useRef(village.sample);
+  sampleRef.current = village.sample;
+  const sendRef = useRef(village.send);
+  sendRef.current = village.send;
+  const liveRef = useRef(multiplayer && village.connected);
+  liveRef.current = multiplayer && village.connected;
+
+  // Fallback (no room configured): online friends at deterministic idle slots.
   const villagers = useMemo<Villager[]>(() => {
+    if (multiplayer) return [];
     const online = friends.filter((f) => isOnline(f));
     return online.slice(0, SLOTS.length).map((name, i) => ({
       name,
@@ -134,8 +166,15 @@ export default function Hangout({
       y: SLOTS[i][1],
       online: true,
       status: statuses?.[name],
+      dir: "down" as Facing,
+      flip: false,
+      moving: false,
+      isFriend: true,
     }));
-  }, [friends, configs, statuses, isOnline]);
+  }, [friends, configs, statuses, isOnline, multiplayer]);
+
+  // How many OTHER people are present (drives the empty state).
+  const othersCount = multiplayer ? village.count : villagers.length;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const player = useRef({ x: 0, y: 30 });
@@ -195,7 +234,28 @@ export default function Hangout({
       last = now;
       const cw = canvas.width;
       const ch = canvas.height;
-      const vs = villagersRef.current;
+
+      // Who else is present this frame: live interpolated peers in multiplayer,
+      // otherwise the static presence slots. Stored on villagersRef so the click
+      // handler hit-tests exactly what was drawn.
+      let vs: Villager[];
+      if (liveRef.current) {
+        vs = sampleRef.current(now).map((p) => ({
+          name: p.handle,
+          config: p.config,
+          x: p.x,
+          y: p.y,
+          online: true,
+          status: statusesRef.current?.[p.handle],
+          dir: p.dir,
+          flip: p.flip,
+          moving: p.moving,
+          isFriend: friendSetRef.current.has(p.handle),
+        }));
+      } else {
+        vs = villagersRef.current;
+      }
+      villagersRef.current = vs;
 
       const k = keys.current;
       let dx = 0;
@@ -222,6 +282,19 @@ export default function Hangout({
         anim = 0;
       }
       const step = moving ? (Math.floor(anim) % 2 === 0 ? 1 : 2) : 0;
+
+      // stream my position to the room (throttled inside send)
+      if (liveRef.current) {
+        sendRef.current(
+          player.current.x,
+          player.current.y,
+          facingRef.current.dir,
+          facingRef.current.flip,
+          moving
+        );
+      }
+      // walk cadence for remote movers (free-running, independent of my input)
+      const peerStep = Math.floor(now / 130) % 2 === 0 ? 1 : 2;
 
       const camX = cw / 2 - player.current.x * SCALE;
       const camY = ch / 2 - player.current.y * SCALE;
@@ -280,7 +353,16 @@ export default function Hangout({
           y: v.y,
           draw: () => {
             shadow(v.x, v.y, 6);
-            drawAvatar(ctx, v.config, wx(v.x), wy(v.y), SCALE, "down", 0);
+            drawAvatar(
+              ctx,
+              v.config,
+              wx(v.x),
+              wy(v.y),
+              SCALE,
+              v.dir,
+              v.moving ? peerStep : 0,
+              v.flip
+            );
           },
         });
       items.push({
@@ -357,13 +439,22 @@ export default function Hangout({
       <canvas ref={canvasRef} className="hangout-canvas" onClick={onClick} />
       <div className="hangout-hud">
         <span className="hangout-badge">Relay Village</span>
-        <span className="hangout-hint">WASD / arrows to move · click a friend</span>
+        {multiplayer && (
+          <span className={`hangout-live ${village.connected ? "on" : ""}`}>
+            <span className="rv-dot on" />
+            {village.connected ? "Live" : "Connecting…"}
+          </span>
+        )}
+        <span className="hangout-hint">WASD / arrows to move · click someone</span>
       </div>
 
-      {villagers.length === 0 && (
+      {othersCount === 0 && (
         <div className="hangout-empty">
-          <strong>Nobody&rsquo;s around right now</strong>
-          <p>When friends come online they&rsquo;ll show up here to hang out.</p>
+          <strong>You&rsquo;ve got the village to yourself</strong>
+          <p>
+            Wander around with WASD. When {multiplayer ? "people" : "friends"} come
+            online they&rsquo;ll show up here to hang out.
+          </p>
           {onAddFriend && (
             <button className="btnp primary" onClick={onAddFriend}>
               Add a friend
@@ -377,24 +468,50 @@ export default function Hangout({
           <div className="hangout-menu-head">
             <span className={`rv-dot ${selected.online ? "on" : "off"}`} />
             <strong>{selected.name}</strong>
+            {!selected.isFriend && <span className="hangout-menu-tag">not friends yet</span>}
           </div>
           {selected.status && <div className="hangout-menu-status">{selected.status}</div>}
-          <button
-            onClick={() => {
-              onProfile(selected.name);
-              setSelected(null);
-            }}
-          >
-            View profile
-          </button>
-          <button
-            onClick={() => {
-              onDM(selected.name);
-              setSelected(null);
-            }}
-          >
-            Send message
-          </button>
+          {selected.isFriend ? (
+            <>
+              <button
+                onClick={() => {
+                  onProfile(selected.name);
+                  setSelected(null);
+                }}
+              >
+                View profile
+              </button>
+              <button
+                onClick={() => {
+                  onDM(selected.name);
+                  setSelected(null);
+                }}
+              >
+                Send message
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => {
+                  onProfile(selected.name);
+                  setSelected(null);
+                }}
+              >
+                View profile
+              </button>
+              {onAddFriend && (
+                <button
+                  onClick={() => {
+                    onAddFriend();
+                    setSelected(null);
+                  }}
+                >
+                  Add friend
+                </button>
+              )}
+            </>
+          )}
           <button className="hangout-menu-close" onClick={() => setSelected(null)}>
             Close
           </button>
