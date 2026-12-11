@@ -1,0 +1,6 @@
+{
+  "$schema": "https://www.partykit.io/schema.json",
+  "name": "relay-village",
+  "main": "party/village.ts",
+  "compatibilityDate": "2024-07-18"
+}

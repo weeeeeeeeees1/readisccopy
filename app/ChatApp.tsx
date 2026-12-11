@@ -349,6 +349,7 @@ export default function ChatApp({
     null
   );
   const pusherEnabled = !!pusher;
+  const [villageHost, setVillageHost] = useState<string | null>(null);
 
   const [addInput, setAddInput] = useState("");
   const [addMsg, setAddMsg] = useState("");
@@ -590,9 +591,15 @@ export default function ChatApp({
   useEffect(() => {
     fetch("/api/config", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { pusher?: { key: string; cluster: string } | null }) => {
-        if (d.pusher) setPusher(d.pusher);
-      })
+      .then(
+        (d: {
+          pusher?: { key: string; cluster: string } | null;
+          village?: { host: string } | null;
+        }) => {
+          if (d.pusher) setPusher(d.pusher);
+          if (d.village?.host) setVillageHost(d.village.host);
+        }
+      )
       .catch(() => {});
   }, []);
 
@@ -1625,6 +1632,7 @@ export default function ChatApp({
                 onDM={(f) => setView({ type: "dm", id: f })}
                 onAddFriend={() => setHomeTab("friends")}
                 active={homeTab === "hangout"}
+                villageHost={villageHost ?? undefined}
               />
             ) : (
               <FriendsPanel
