@@ -10,6 +10,9 @@ type Props = {
   /** The avatar recipe, as an object or JSON string. */
   config: AvatarConfig | string | null | undefined;
   size?: number;
+  /** Canvas height; defaults to `size` (square). Use a taller value for the
+   *  full-body editor preview. */
+  height?: number;
   spin?: boolean;
   interactive?: boolean;
   speaking?: boolean;
@@ -17,6 +20,10 @@ type Props = {
   idle?: boolean;
   /** Extra yaw (radians) applied to the whole avatar — for arrow rotation. */
   yaw?: number;
+  /** "bust" (head + shoulders, for tiles/profile) or "full" (head to toe, for
+   *  the editor). The geometry is always a full body; this only moves the
+   *  camera. Default "bust". */
+  framing?: "bust" | "full";
   /** Shown while the config is missing/invalid. */
   fallback?: ReactNode;
 };
@@ -24,6 +31,39 @@ type Props = {
 const lerp = THREE.MathUtils.lerp;
 const BLINK_DURATION = 0.14;
 const nextBlinkDelay = () => 2 + Math.random() * 4;
+
+/**
+ * Places the camera and the orbit target deterministically for the chosen
+ * framing. Runs only when the framing changes (not on every customization),
+ * so ordinary edits never nudge the camera. OrbitControls can be set up to
+ * ignore the `camera` prop's distance, so we set it here imperatively.
+ */
+function CameraRig({
+  position,
+  target,
+  fov,
+  controls,
+}: {
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  controls: React.MutableRefObject<{ target: THREE.Vector3; update: () => void } | null>;
+}) {
+  const { camera } = useThree();
+  const key = `${position.join()}|${target.join()}|${fov}`;
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    cam.position.set(position[0], position[1], position[2]);
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    if (controls.current) {
+      controls.current.target.set(target[0], target[1], target[2]);
+      controls.current.update();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, camera]);
+  return null;
+}
 
 function Hair({ style, color }: { style: AvatarConfig["hair"]; color: string }) {
   const mat = <meshStandardMaterial color={color} roughness={0.7} />;
@@ -309,19 +349,62 @@ function AvatarModel({
     invalidate();
   }, [idle, speaking, invalidate]);
 
+  const outfitMat = (
+    <meshStandardMaterial color={config.outfit} roughness={0.6} />
+  );
+  const skinMat = <meshStandardMaterial color={config.skin} roughness={0.55} />;
+  const footColor = "#2b2c33";
+
   return (
-    // whole avatar positioned so the head sits near y≈1.5 (camera framing)
+    // full standing figure: feet rest at y≈0, head centers near y≈1.95
     <group position={[0, 0, 0]} rotation={[0, yaw, 0]}>
-      {/* body / torso — breathes */}
-      <group ref={body} position={[0, 1.02, 0]}>
-        <mesh>
-          <capsuleGeometry args={[0.28, 0.4, 8, 20]} />
-          <meshStandardMaterial color={config.outfit} roughness={0.6} />
+      {/* legs + feet (static — don't breathe) */}
+      {[-0.14, 0.14].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.46, 0]}>
+            <capsuleGeometry args={[0.13, 0.46, 6, 14]} />
+            {outfitMat}
+          </mesh>
+          <mesh position={[x, 0.06, 0.08]}>
+            <boxGeometry args={[0.2, 0.12, 0.34]} />
+            <meshStandardMaterial color={footColor} roughness={0.7} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* torso + neck + arms — breathes */}
+      <group ref={body} position={[0, 0, 0]}>
+        {/* torso */}
+        <mesh position={[0, 1.18, 0]}>
+          <capsuleGeometry args={[0.3, 0.46, 8, 20]} />
+          {outfitMat}
         </mesh>
+        {/* neck */}
+        <mesh position={[0, 1.62, 0]}>
+          <cylinderGeometry args={[0.12, 0.13, 0.18, 16]} />
+          {skinMat}
+        </mesh>
+        {/* arms (sleeve + hand) */}
+        {[-1, 1].map((s) => (
+          <group
+            key={s}
+            position={[s * 0.4, 1.2, 0]}
+            rotation={[0, 0, s * 0.12]}
+          >
+            <mesh>
+              <capsuleGeometry args={[0.1, 0.46, 6, 14]} />
+              {outfitMat}
+            </mesh>
+            <mesh position={[0, -0.34, 0]}>
+              <sphereGeometry args={[0.105, 16, 16]} />
+              {skinMat}
+            </mesh>
+          </group>
+        ))}
       </group>
 
       {/* head group — nods */}
-      <group ref={head} position={[0, 1.5, 0]}>
+      <group ref={head} position={[0, 1.95, 0]}>
         <mesh>
           <sphereGeometry args={[0.38, 32, 32]} />
           <meshStandardMaterial color={config.skin} roughness={0.55} />
@@ -373,29 +456,45 @@ function AvatarModel({
 export default function Avatar3D({
   config,
   size = 220,
+  height,
   spin = false,
   interactive = false,
   speaking = false,
   idle = true,
   yaw = 0,
+  framing = "bust",
   fallback = null,
 }: Props) {
   const parsed = useMemo(() => sanitizeConfig(config ?? null), [config]);
+  const h = height ?? size;
   if (!parsed) {
     return (
-      <div className="avatar3d" style={{ width: size, height: size }}>
+      <div className="avatar3d" style={{ width: size, height: h }}>
         <div className="avatar3d-fallback">{fallback}</div>
       </div>
     );
   }
 
-  const target: [number, number, number] = [0, 1.42, 0];
-  const locked = Math.PI / 2.15;
+  // Fixed framings computed to clear the model's bounds (incl. tall hats/hair),
+  // so ordinary customization never nudges the camera.
+  // - bust: head + shoulders (small tiles, profile card)
+  // - full: head to toe with breathing room (editor preview)
+  const full = framing === "full";
+  const camPos: [number, number, number] = full
+    ? [0, 1.2, 5.0]
+    : [0, 1.88, 2.0];
+  const target: [number, number, number] = full ? [0, 1.1, 0] : [0, 1.85, 0];
+  const fov = 30;
+  const locked = Math.PI / 2;
+  const controls = useRef<{
+    target: THREE.Vector3;
+    update: () => void;
+  } | null>(null);
 
   return (
-    <div className="avatar3d" style={{ width: size, height: size }}>
+    <div className="avatar3d" style={{ width: size, height: h }}>
       <Canvas
-        camera={{ position: [0, 1.46, 1.3], fov: 32 }}
+        camera={{ position: camPos, fov }}
         dpr={[1, 2]}
         frameloop={idle || spin || interactive || speaking ? "always" : "demand"}
         gl={{ alpha: true, antialias: true }}
@@ -406,15 +505,23 @@ export default function Avatar3D({
         <Suspense fallback={null}>
           <AvatarModel config={parsed} speaking={speaking} idle={idle} yaw={yaw} />
         </Suspense>
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
         <OrbitControls
+          ref={controls as any}
           enabled={interactive}
           enablePan={false}
           enableZoom={false}
           autoRotate={spin}
           autoRotateSpeed={3}
           target={target}
-          minPolarAngle={interactive ? Math.PI / 3 : locked}
-          maxPolarAngle={interactive ? Math.PI / 1.9 : locked}
+          minPolarAngle={interactive ? Math.PI / 2.35 : locked}
+          maxPolarAngle={interactive ? Math.PI / 1.72 : locked}
+        />
+        <CameraRig
+          position={camPos}
+          target={target}
+          fov={fov}
+          controls={controls}
         />
       </Canvas>
     </div>

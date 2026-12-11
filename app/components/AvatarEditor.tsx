@@ -484,7 +484,14 @@ export default function AvatarEditor({ me, initial, onClose, onSaved }: Props) {
           </button>
 
           <div className="ae-preview">
-            <Avatar3D config={config} size={380} interactive yaw={yaw} />
+            <Avatar3D
+              config={config}
+              size={340}
+              height={440}
+              framing="full"
+              interactive
+              yaw={yaw}
+            />
           </div>
 
           <button

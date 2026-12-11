@@ -280,6 +280,7 @@ export default function ChatApp({
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogInput, setDialogInput] = useState("");
   const [dialogError, setDialogError] = useState("");
+  const [creating, setCreating] = useState(false);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -965,48 +966,89 @@ export default function ChatApp({
     return () => window.removeEventListener("beforeunload", handler);
   }, [inVoice, identity]);
 
+  // close any open dialog with Escape
+  useEffect(() => {
+    if (!dialog) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !creating) setDialog(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialog, creating]);
+
   // ---- guild / dialog actions ----
-  async function guildPost(bodyObj: Record<string, unknown>) {
-    const res = await fetch("/api/guilds", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ me: identity, ...bodyObj }),
-    });
-    return res.json();
+  // Always resolves to an object so callers never crash on a network error or a
+  // non-JSON response (e.g. an auth redirect). Failures come back as { error }.
+  async function guildPost(
+    bodyObj: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    try {
+      const res = await fetch("/api/guilds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ me: identity, ...bodyObj }),
+      });
+      try {
+        return (await res.json()) as Record<string, unknown>;
+      } catch {
+        return {
+          error: res.ok ? "Unexpected response from server" : `Request failed (${res.status})`,
+        };
+      }
+    } catch {
+      return { error: "Network error — check your connection and try again." };
+    }
   }
   async function createServer() {
+    if (creating) return; // prevent duplicate submissions
     const name = dialogInput.trim();
-    if (!name) return;
+    if (!name) {
+      setDialogError("Please enter a server name.");
+      return;
+    }
+    setCreating(true);
+    setDialogError("");
     const data = await guildPost({ action: "create", name });
-    if (data.guild) {
-      setGuilds(data.guilds ?? []);
-      setView({ type: "channel", gid: data.guild.id, id: "general" });
+    setCreating(false);
+    const guild = data.guild as { id: string } | undefined;
+    if (guild?.id) {
+      setGuilds((data.guilds as Guild[]) ?? []);
+      setView({ type: "channel", gid: guild.id, id: "general" });
       setDialog(null);
-    } else setDialogError(data.error || "Could not create server");
+    } else {
+      // keep the modal open and the typed name intact so the user can retry
+      setDialogError(
+        typeof data.error === "string"
+          ? `Couldn't create server: ${data.error}`
+          : "Couldn't create the server. Please try again."
+      );
+    }
   }
   async function joinServer() {
     const code = dialogInput.trim();
     if (!code) return;
     const data = await guildPost({ action: "join", code });
-    if (data.guild) {
-      setGuilds(data.guilds ?? []);
-      setView({ type: "channel", gid: data.guild.id, id: "general" });
+    const guild = data.guild as { id: string } | undefined;
+    if (guild?.id) {
+      setGuilds((data.guilds as Guild[]) ?? []);
+      setView({ type: "channel", gid: guild.id, id: "general" });
       setDialog(null);
-    } else setDialogError(data.error || "Invalid invite");
+    } else setDialogError((data.error as string) || "Invalid invite");
   }
   async function makeInvite() {
     if (!activeGid) return;
     const data = await guildPost({ action: "invite", gid: activeGid });
-    if (data.code) setDialog({ kind: "invite", code: data.code });
+    if (typeof data.code === "string")
+      setDialog({ kind: "invite", code: data.code });
   }
   async function createChannel() {
     const name = dialogInput.trim();
     if (!name || !activeGid) return;
     const data = await guildPost({ action: "addChannel", gid: activeGid, name });
     if (data.channels) {
-      setChannels(data.channels);
+      setChannels(data.channels as string[]);
       setDialog(null);
-    } else setDialogError(data.error || "Could not add channel");
+    } else setDialogError((data.error as string) || "Could not add channel");
   }
   function openDialog(kind: "create" | "join" | "addChannel") {
     setDialogInput("");
@@ -1022,7 +1064,7 @@ export default function ChatApp({
       name,
     });
     if (data.channels) {
-      setChannels(data.channels);
+      setChannels(data.channels as string[]);
       if (view.type === "channel" && view.id === name) {
         setView({ type: "channel", gid: activeGid, id: "general" });
       }
@@ -1032,7 +1074,7 @@ export default function ChatApp({
     if (!activeGid) return;
     if (!window.confirm(`Leave ${activeGuild?.name ?? "this server"}?`)) return;
     const data = await guildPost({ action: "leave", gid: activeGid });
-    setGuilds(data.guilds ?? []);
+    setGuilds((data.guilds as Guild[]) ?? []);
     setView({ type: "friends" });
   }
 
@@ -1647,7 +1689,81 @@ export default function ChatApp({
         />
       )}
 
-      {dialog && (
+      {dialog && dialog.kind === "create" && (
+        <div
+          className="modal-backdrop"
+          onClick={() => !creating && setDialog(null)}
+        >
+          <div
+            className="create-modal"
+            role="dialog"
+            aria-label="Create a server"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setDialog(null)}
+              disabled={creating}
+              aria-label="Close"
+            >
+              <Icon name="x" size={14} />
+            </button>
+            <div className="create-head">
+              <h3>Create a server</h3>
+              <p>Create a space for your community.</p>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createServer();
+              }}
+            >
+              <label className="create-label" htmlFor="server-name">
+                Server name
+              </label>
+              <input
+                id="server-name"
+                className="create-input"
+                autoFocus
+                value={dialogInput}
+                maxLength={40}
+                placeholder="What's your server called?"
+                disabled={creating}
+                onChange={(e) => {
+                  setDialogInput(e.target.value);
+                  if (dialogError) setDialogError("");
+                }}
+              />
+              {dialogError && <div className="create-error">{dialogError}</div>}
+              <div className="create-foot">
+                <button
+                  type="button"
+                  className="btnp"
+                  onClick={() => setDialog(null)}
+                  disabled={creating}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btnp primary"
+                  disabled={creating || !dialogInput.trim()}
+                >
+                  {creating ? (
+                    <>
+                      <span className="spinner" /> Creating…
+                    </>
+                  ) : (
+                    "Create server"
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {dialog && dialog.kind !== "create" && (
         <div className="modal-backdrop" onClick={() => setDialog(null)}>
           <div className="dialog-card" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setDialog(null)}>
@@ -1670,19 +1786,12 @@ export default function ChatApp({
               </>
             ) : (
               <>
-                <h3>
-                  {dialog.kind === "create"
-                    ? "Create a server"
-                    : dialog.kind === "join"
-                      ? "Join a server"
-                      : "New channel"}
-                </h3>
+                <h3>{dialog.kind === "join" ? "Join a server" : "New channel"}</h3>
                 <form
                   className="add-form"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (dialog?.kind === "create") createServer();
-                    else if (dialog?.kind === "join") joinServer();
+                    if (dialog?.kind === "join") joinServer();
                     else if (dialog?.kind === "addChannel") createChannel();
                   }}
                 >
@@ -1691,20 +1800,12 @@ export default function ChatApp({
                     value={dialogInput}
                     maxLength={40}
                     placeholder={
-                      dialog.kind === "join"
-                        ? "invite code"
-                        : dialog.kind === "create"
-                          ? "server name"
-                          : "channel-name"
+                      dialog.kind === "join" ? "invite code" : "channel-name"
                     }
                     onChange={(e) => setDialogInput(e.target.value)}
                   />
                   <button type="submit">
-                    {dialog.kind === "create"
-                      ? "Create"
-                      : dialog.kind === "join"
-                        ? "Join"
-                        : "Add"}
+                    {dialog.kind === "join" ? "Join" : "Add"}
                   </button>
                 </form>
                 {dialogError && <div className="add-msg">{dialogError}</div>}

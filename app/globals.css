@@ -2247,3 +2247,211 @@ button.danger {
 .card {
   border-radius: 14px;
 }
+
+/* ---- Create Server modal (redesigned) ---- */
+.create-modal {
+  position: relative;
+  width: min(470px, 94vw);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.create-head h3 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.create-head p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.create-label {
+  display: block;
+  margin: 20px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.create-input {
+  width: 100%;
+  height: 42px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 0 13px;
+  font-size: 14.5px;
+}
+.create-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.create-input::placeholder {
+  color: var(--faint);
+}
+.create-input:disabled {
+  opacity: 0.6;
+}
+.create-error {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #f0686b;
+}
+.create-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.create-foot .btnp {
+  height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.create-foot .btnp.primary {
+  min-width: 142px;
+}
+.create-foot .btnp:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.modal-close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 1.6s;
+  }
+}
+
+/* ---- native Relay account menu (replaces Clerk's white popover) ---- */
+.rum {
+  position: relative;
+  margin-left: auto;
+}
+.rum-trigger {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--raise);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.rum-trigger:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.rum-pop {
+  position: absolute;
+  right: 0;
+  bottom: 40px;
+  width: 232px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 7px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+  z-index: 50;
+}
+.rum-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px;
+}
+.rum-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.rum-avatar-fallback {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+}
+.rum-id {
+  min-width: 0;
+}
+.rum-id b {
+  font-size: 14px;
+  font-weight: 600;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rum-id span {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.rum-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 5px 4px;
+}
+.rum-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13.5px;
+  text-align: left;
+}
+.rum-item:hover {
+  background: var(--raise);
+}
+.rum-item svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.rum-item:hover svg {
+  color: var(--text);
+}
+.rum-item.danger:hover {
+  background: rgba(240, 104, 107, 0.12);
+  color: #f0686b;
+}
+.rum-item.danger:hover svg {
+  color: #f0686b;
+}
