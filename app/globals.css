@@ -1449,7 +1449,7 @@ button.danger {
   border: 1px solid var(--border);
 }
 
-/* ---- avatar editor (Ready Player Me) ---- */
+/* ---- sidebar: open avatar editor ---- */
 .avatar-edit-btn {
   display: block;
   width: 100%;
@@ -1467,103 +1467,319 @@ button.danger {
   border-color: var(--accent);
   color: var(--accent);
 }
+/* ---- avatar editor modal (tabbed redesign) ---- */
 .avatar-editor {
+  --ae-modal-bg: #14151a;
+  --ae-panel-bg: #191a20;
+  --ae-button-bg: #26272e;
+  --ae-border: #34353d;
+  --ae-text: #f5f5f7;
+  --ae-text-2: #a3a4ae;
+  --ae-accent: #7548c7;
+  --ae-accent-hover: #8558d8;
+
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(960px, 96vw);
-  height: min(720px, 92vh);
-  background: var(--bg-sidebar);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  width: min(1600px, 96vw);
+  height: min(890px, 96vh);
+  background: var(--ae-modal-bg);
+  border: 1px solid var(--ae-border);
+  border-radius: 20px;
+  color: var(--ae-text);
   overflow: hidden;
 }
-.avatar-editor-head {
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--border);
-}
-.avatar-editor-head h3 {
-  margin: 0 0 4px;
-}
-.avatar-editor-body {
-  flex: 1;
+.ae-close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  width: 34px;
+  height: 34px;
   display: flex;
-  gap: 16px;
-  padding: 16px 18px;
-  overflow: auto;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: var(--ae-text-2);
+  font-size: 15px;
+  border-radius: 8px;
+  cursor: pointer;
+  z-index: 2;
 }
-.avatar-editor-preview {
-  flex: 0 0 auto;
+.ae-close:hover {
+  background: var(--ae-button-bg);
+  color: var(--ae-text);
+}
+.ae-head {
+  padding: 22px 28px 8px;
+}
+.ae-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--ae-text);
+}
+.ae-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ae-text-2);
+}
+
+/* ---- preview stage ---- */
+.ae-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 28px 2px;
+}
+.ae-preview {
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
-.avatar-editor-controls {
+.ae-preview .avatar3d {
+  max-width: 100%;
+}
+.ae-rotate {
+  position: absolute;
+  top: 44%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ae-button-bg);
+  border: 1px solid var(--ae-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ae-rotate:hover {
+  border-color: var(--ae-accent);
+}
+.ae-rotate.left {
+  left: 6%;
+}
+.ae-rotate.right {
+  right: 6%;
+}
+.ae-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.ae-randomize {
+  min-width: 150px;
+  height: 44px;
+  padding: 0 18px;
+  background: var(--ae-button-bg);
+  border: 1px solid var(--ae-border);
+  color: var(--ae-text);
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.ae-randomize:hover {
+  border-color: var(--ae-accent);
+}
+.ae-reset {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ae-button-bg);
+  border: 1px solid var(--ae-border);
+  color: var(--ae-text-2);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.ae-reset:hover {
+  border-color: var(--ae-accent);
+  color: var(--ae-text);
+}
+
+/* ---- control panel ---- */
+.ae-panel {
+  flex: 0 0 auto;
+  margin: 10px 28px 0;
+  background: var(--ae-panel-bg);
+  border: 1px solid var(--ae-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ae-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--ae-border);
+}
+.ae-tab {
   flex: 1;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: transparent;
+  border: 0;
+  color: var(--ae-text-2);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.ae-tab + .ae-tab {
+  border-left: 1px solid var(--ae-border);
+}
+.ae-tab:hover {
+  color: var(--ae-text);
+}
+.ae-tab.on {
+  background: var(--ae-accent);
+  color: #fff;
+}
+.ae-panel-body {
+  padding: 22px 24px;
+  height: 236px;
+  overflow: auto;
+}
+.ae-cols {
+  display: grid;
+  gap: 28px;
+  height: 100%;
+}
+.ae-cols.appearance {
+  grid-template-columns: 0.9fr 1.1fr 2fr;
+}
+.ae-cols.hair {
+  grid-template-columns: 2fr 1fr;
+}
+.ae-cols.face {
+  grid-template-columns: 1fr 1.3fr 1fr;
+}
+.ae-cols.outfit,
+.ae-cols.accessories {
+  grid-template-columns: 1fr;
+}
+.ae-col {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
-.avatar-editor-controls label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-  margin-top: 8px;
+.ae-col-title {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ae-text);
 }
-.swatches {
+
+/* ---- color swatches ---- */
+.ae-swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 12px;
+  align-content: flex-start;
 }
-.swatch {
-  width: 26px;
-  height: 26px;
+.ae-swatch {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 2px solid var(--border);
-  cursor: pointer;
+  border: 0;
   padding: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--ae-border);
 }
-.swatch.on {
-  border-color: var(--text);
-  box-shadow: 0 0 0 2px var(--accent);
+.ae-swatch:hover {
+  box-shadow: 0 0 0 2px var(--ae-text-2);
 }
-.chip-row {
+.ae-swatch.on {
+  box-shadow: 0 0 0 2px var(--ae-modal-bg), 0 0 0 4px var(--ae-accent);
+}
+
+/* ---- option cards ---- */
+.ae-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  align-content: flex-start;
+}
+.ae-card {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
-}
-.chip {
-  padding: 5px 10px;
-  font-size: 12px;
-  text-transform: capitalize;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 999px;
+  padding: 10px 6px;
+  background: var(--ae-button-bg);
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  color: var(--ae-text-2);
   cursor: pointer;
 }
-.chip.on {
-  border-color: var(--accent);
-  color: var(--accent);
+.ae-card:hover {
+  border-color: var(--ae-border);
+  color: var(--ae-text);
 }
-.randomize {
-  margin-top: 14px;
-  align-self: flex-start;
+.ae-card.on {
+  border-color: var(--ae-accent);
+  color: var(--ae-text);
 }
-@media (max-width: 640px) {
-  .avatar-editor-body {
-    flex-direction: column;
-  }
+.ae-card-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
 }
-.avatar-editor-foot {
+.ae-card-label {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ---- footer ---- */
+.ae-foot {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  padding: 12px 18px;
-  border-top: 1px solid var(--border);
+  gap: 14px;
+  padding: 18px 28px;
+}
+.ae-status {
+  margin-right: auto;
+  font-size: 13px;
+}
+.ae-cancel,
+.ae-save {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 0;
+}
+.ae-cancel {
+  min-width: 120px;
+  background: var(--ae-button-bg);
+  color: var(--ae-text);
+}
+.ae-cancel:hover {
+  background: #30313a;
+}
+.ae-save {
+  min-width: 165px;
+  background: var(--ae-accent);
+  color: #fff;
+}
+.ae-save:hover {
+  background: var(--ae-accent-hover);
+}
+.ae-save:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .ok-text {
   color: #3fb950;
@@ -1572,6 +1788,29 @@ button.danger {
 .danger-text {
   color: #f0686b;
   font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .ae-cols.appearance,
+  .ae-cols.face {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .ae-panel-body {
+    height: auto;
+    max-height: 260px;
+  }
+}
+@media (max-width: 720px) {
+  .ae-tab span {
+    display: none;
+  }
+  .ae-rotate.left {
+    left: 2%;
+  }
+  .ae-rotate.right {
+    right: 2%;
+  }
 }
 
 /* ---- 3D avatar canvas ---- */

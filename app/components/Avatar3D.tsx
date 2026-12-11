@@ -15,6 +15,8 @@ type Props = {
   speaking?: boolean;
   /** Always-on idle life: breathing + blinking. Default on. */
   idle?: boolean;
+  /** Extra yaw (radians) applied to the whole avatar — for arrow rotation. */
+  yaw?: number;
   /** Shown while the config is missing/invalid. */
   fallback?: ReactNode;
 };
@@ -235,10 +237,12 @@ function AvatarModel({
   config,
   speaking,
   idle,
+  yaw = 0,
 }: {
   config: AvatarConfig;
   speaking?: boolean;
   idle?: boolean;
+  yaw?: number;
 }) {
   const { invalidate } = useThree();
   const head = useRef<THREE.Group>(null);
@@ -307,7 +311,7 @@ function AvatarModel({
 
   return (
     // whole avatar positioned so the head sits near y≈1.5 (camera framing)
-    <group position={[0, 0, 0]}>
+    <group position={[0, 0, 0]} rotation={[0, yaw, 0]}>
       {/* body / torso — breathes */}
       <group ref={body} position={[0, 1.02, 0]}>
         <mesh>
@@ -373,6 +377,7 @@ export default function Avatar3D({
   interactive = false,
   speaking = false,
   idle = true,
+  yaw = 0,
   fallback = null,
 }: Props) {
   const parsed = useMemo(() => sanitizeConfig(config ?? null), [config]);
@@ -399,7 +404,7 @@ export default function Avatar3D({
         <directionalLight position={[3, 5, 3]} intensity={1.1} />
         <directionalLight position={[-3, 2, -2]} intensity={0.4} />
         <Suspense fallback={null}>
-          <AvatarModel config={parsed} speaking={speaking} idle={idle} />
+          <AvatarModel config={parsed} speaking={speaking} idle={idle} yaw={yaw} />
         </Suspense>
         <OrbitControls
           enabled={interactive}
