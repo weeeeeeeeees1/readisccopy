@@ -3095,11 +3095,13 @@ button.danger {
   position: fixed;
   inset: 0;
   z-index: 39;
+  pointer-events: auto; /* .dock-wrap sets none; re-enable for the overlay */
 }
 .dock-popover {
   position: absolute;
   bottom: 76px;
   z-index: 41;
+  pointer-events: auto; /* .dock-wrap sets none; re-enable for the menu */
   min-width: 220px;
   padding: 7px;
   background: var(--bg-sidebar);
