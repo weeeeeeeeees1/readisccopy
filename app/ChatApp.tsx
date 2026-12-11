@@ -219,6 +219,12 @@ const ICON_PATHS: Record<string, ReactNode> = {
   crown: (
     <path d="M2 6l4 4 6-7 6 7 4-4-2 13H4L2 6z" />
   ),
+  "arrow-down": (
+    <>
+      <path d="M12 5v14" />
+      <path d="M19 12l-7 7-7-7" />
+    </>
+  ),
 };
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
@@ -326,9 +332,31 @@ export default function ChatApp({
 
   const sinceRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const lastVoiceRoom = useRef("");
   const fileRef = useRef<HTMLInputElement>(null);
   const pusherRef = useRef<Pusher | null>(null);
+
+  // Per-conversation composer drafts so a late response or a view switch never
+  // erases text in another conversation.
+  const draftsRef = useRef<Record<string, string>>({});
+  const [sendError, setSendError] = useState("");
+  // Scroll intent: stick to bottom only when the reader is already there (or we
+  // just sent / opened a conversation). Otherwise preserve their position.
+  const atBottomRef = useRef(true);
+  const wantBottomRef = useRef(true);
+  const [newMsgs, setNewMsgs] = useState(false);
+  const [recipientPick, setRecipientPick] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusDraft, setStatusDraft] = useState("");
+  const [statusSaved, setStatusSaved] = useState(false);
+
+  const convKey =
+    view.type === "dm"
+      ? `dm:${view.id}`
+      : view.type === "channel"
+        ? `ch:${view.gid}:${view.id}`
+        : null;
 
   const activeGid =
     view.type === "channel" || view.type === "voice" ? view.gid : null;
@@ -565,43 +593,113 @@ export default function ChatApp({
     };
   }, [view, identity, pusher]);
 
+  // Restore this conversation's draft and jump to the latest when it opens.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    setDraft(convKey ? (draftsRef.current[convKey] ?? "") : "");
+    setSendError("");
+    setNewMsgs(false);
+    wantBottomRef.current = true;
+    atBottomRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convKey]);
 
-  async function postMessage(content: string, image?: string) {
-    if (view.type === "channel") {
-      await fetch("/api/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content,
-          author: identity,
-          guild: view.gid,
-          channel: view.id,
-          image,
-        }),
-      });
-    } else if (view.type === "dm") {
-      await fetch("/api/dm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, me: identity, peer: view.id, image }),
-      });
+  // Position-aware autoscroll: stick to the bottom only when the reader is
+  // there (or just opened/sent); otherwise keep their place and surface a
+  // "New messages" control.
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el) return;
+    const last = messages[messages.length - 1];
+    const mine = !!last && last.author === identity;
+    if (wantBottomRef.current || atBottomRef.current || mine) {
+      // jump on open/first paint, smooth for live updates
+      if (wantBottomRef.current) el.scrollTop = el.scrollHeight;
+      else bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      wantBottomRef.current = false;
+      atBottomRef.current = true;
+      setNewMsgs(false);
+    } else {
+      setNewMsgs(true);
     }
-    await pollMessages();
+  }, [messages, identity]);
+
+  const onMessagesScroll = () => {
+    const el = messagesRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottomRef.current = nearBottom;
+    if (nearBottom) setNewMsgs(false);
+  };
+
+  const jumpToLatest = () => {
+    const el = messagesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    atBottomRef.current = true;
+    setNewMsgs(false);
+  };
+
+  // Returns true only when the server confirmed the write. The target view is
+  // captured by the caller, so a mid-send view switch can't post to the wrong
+  // conversation.
+  async function postMessage(content: string, image?: string): Promise<boolean> {
+    try {
+      let res: Response;
+      if (view.type === "channel") {
+        res = await fetch("/api/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content,
+            author: identity,
+            guild: view.gid,
+            channel: view.id,
+            image,
+          }),
+        });
+      } else if (view.type === "dm") {
+        res = await fetch("/api/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content, me: identity, peer: view.id, image }),
+        });
+      } else {
+        return false;
+      }
+      if (!res.ok) return false;
+      await pollMessages();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Clears only the exact submitted text from a conversation's draft after a
+  // confirmed send — anything typed since is preserved.
+  function clearSubmittedDraft(key: string, submitted: string) {
+    const cur = draftsRef.current[key] ?? "";
+    let remaining = cur;
+    if (cur === submitted) remaining = "";
+    else if (cur.startsWith(submitted)) remaining = cur.slice(submitted.length);
+    draftsRef.current[key] = remaining;
+    if (convKey === key) setDraft(remaining);
   }
 
   async function send(e: React.SyntheticEvent) {
     e.preventDefault();
-    const content = draft.trim();
-    if (!content || sending) return;
+    const key = convKey;
+    const text = draft;
+    const content = text.trim();
+    if (!content || sending || !key) return;
     setSending(true);
-    setDraft("");
-    try {
-      await postMessage(content);
-    } finally {
-      setSending(false);
+    setSendError("");
+    wantBottomRef.current = true; // our own send should land at the bottom
+    const ok = await postMessage(content);
+    setSending(false);
+    if (ok) {
+      clearSubmittedDraft(key, text);
+    } else {
+      wantBottomRef.current = false;
+      setSendError("Message didn't send — check your connection and retry.");
     }
   }
 
@@ -715,8 +813,14 @@ export default function ChatApp({
   }
 
   function setStatusPrompt() {
-    const v = window.prompt("Set a custom status (blank to clear):", myStatus);
-    if (v !== null) setMyStatus(v.slice(0, 80));
+    setStatusDraft(myStatus);
+    setStatusSaved(false);
+    setStatusOpen(true);
+  }
+  function saveStatus() {
+    setMyStatus(statusDraft.slice(0, 80));
+    setStatusSaved(true);
+    window.setTimeout(() => setStatusOpen(false), 800);
   }
 
   async function pinMessage(m: Message) {
@@ -819,28 +923,50 @@ export default function ChatApp({
         return;
       }
       const { url } = (await res.json()) as { url: string };
-      await postMessage(draft.trim(), url);
-      setDraft("");
+      const key = convKey;
+      const text = draft;
+      wantBottomRef.current = true;
+      const ok = await postMessage(text.trim(), url);
+      if (ok && key) clearSubmittedDraft(key, text);
+      else if (!ok) {
+        wantBottomRef.current = false;
+        setSendError("Image didn't send — check your connection and retry.");
+      }
     } finally {
       setSending(false);
     }
   }
 
   // ---- friends actions ----
-  async function friendAction(action: string, target: string) {
+  // Returns an explicit result so callers never announce a success the server
+  // didn't acknowledge. Only updates local state on a confirmed response.
+  async function friendAction(
+    action: string,
+    target: string
+  ): Promise<{ ok: boolean; friends?: FriendState; error?: string }> {
+    let res: Response;
     try {
-      const res = await fetch("/api/friends", {
+      res = await fetch("/api/friends", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ me: identity, target, action }),
       });
-      const data = (await res.json()) as {
-        friends?: FriendState;
-        error?: string;
-      };
-      if (data.friends) setFriends(data.friends);
-      if (data.error) setAddMsg(data.error);
-    } catch {}
+    } catch {
+      const error = "Network error — check your connection and try again.";
+      setAddMsg(error);
+      return { ok: false, error };
+    }
+    const data = (await res.json().catch(() => ({}))) as {
+      friends?: FriendState;
+      error?: string;
+    };
+    if (res.ok && data.friends) {
+      setFriends(data.friends);
+      return { ok: true, friends: data.friends };
+    }
+    const error = data.error || "Something went wrong — please try again.";
+    setAddMsg(error);
+    return { ok: false, error };
   }
 
   async function addFriend(e: React.FormEvent) {
@@ -852,9 +978,15 @@ export default function ChatApp({
       setAddMsg("You can't add yourself.");
       return;
     }
-    await friendAction("request", target);
+    const result = await friendAction("request", target);
+    if (!result.ok) return; // keep the typed handle; error already shown
+    // A reciprocal request establishes a friendship immediately.
+    if (result.friends?.friends.includes(target)) {
+      setAddMsg(`You're now friends with ${target}.`);
+    } else {
+      setAddMsg(`Friend request sent to ${target}.`);
+    }
     setAddInput("");
-    setAddMsg(`Friend request sent to ${target}.`);
   }
 
   // ---- voice (presence-only shell; skipped when LiveKit audio is active) ----
@@ -966,15 +1098,18 @@ export default function ChatApp({
     return () => window.removeEventListener("beforeunload", handler);
   }, [inVoice, identity]);
 
-  // close any open dialog with Escape
+  // close any open overlay with Escape
   useEffect(() => {
-    if (!dialog) return;
+    if (!dialog && !recipientPick && !statusOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !creating) setDialog(null);
+      if (e.key !== "Escape") return;
+      if (recipientPick) setRecipientPick(false);
+      else if (statusOpen) setStatusOpen(false);
+      else if (dialog && !creating) setDialog(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, creating]);
+  }, [dialog, creating, recipientPick, statusOpen]);
 
   // ---- guild / dialog actions ----
   // Always resolves to an object so callers never crash on a network error or a
@@ -1038,8 +1173,15 @@ export default function ChatApp({
   async function makeInvite() {
     if (!activeGid) return;
     const data = await guildPost({ action: "invite", gid: activeGid });
-    if (typeof data.code === "string")
+    if (typeof data.code === "string") {
       setDialog({ kind: "invite", code: data.code });
+    } else {
+      window.alert(
+        typeof data.error === "string"
+          ? `Couldn't create an invite: ${data.error}`
+          : "Couldn't create an invite. Please try again."
+      );
+    }
   }
   async function createChannel() {
     const name = dialogInput.trim();
@@ -1074,7 +1216,16 @@ export default function ChatApp({
     if (!activeGid) return;
     if (!window.confirm(`Leave ${activeGuild?.name ?? "this server"}?`)) return;
     const data = await guildPost({ action: "leave", gid: activeGid });
-    setGuilds((data.guilds as Guild[]) ?? []);
+    // Only drop the server + navigate away once the server confirms the leave.
+    if (!Array.isArray(data.guilds)) {
+      window.alert(
+        typeof data.error === "string"
+          ? `Couldn't leave the server: ${data.error}`
+          : "Couldn't leave the server. Please try again."
+      );
+      return; // stay where we are
+    }
+    setGuilds(data.guilds as Guild[]);
     setView({ type: "friends" });
   }
 
@@ -1321,6 +1472,7 @@ export default function ChatApp({
             addMsg={addMsg}
             friendAction={friendAction}
             openDM={(f) => setView({ type: "dm", id: f })}
+            onNewMessage={() => setRecipientPick(true)}
           />
         ) : view.type === "voice" ? (
           live && inVoice ? (
@@ -1352,7 +1504,11 @@ export default function ChatApp({
           )
         ) : (
           <>
-            <div className="messages">
+            <div
+              className="messages"
+              ref={messagesRef}
+              onScroll={onMessagesScroll}
+            >
               {messages.length === 0 ? (
                 <div className="empty">
                   {view.type === "dm" ? (
@@ -1522,7 +1678,25 @@ export default function ChatApp({
               <div ref={bottomRef} />
             </div>
 
+            {newMsgs && (
+              <button className="new-msgs-pill" onClick={jumpToLatest}>
+                <Icon name="arrow-down" size={14} /> New messages
+              </button>
+            )}
+
             <div className="composer">
+              {sendError && (
+                <div className="send-error" role="alert">
+                  {sendError}
+                  <button
+                    type="button"
+                    className="send-retry"
+                    onClick={(e) => send(e)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
               {typing.length > 0 && (
                 <div className="typing-row">
                   <span className="typing-dots">
@@ -1562,7 +1736,10 @@ export default function ChatApp({
                   }
                   maxLength={2000}
                   onChange={(e) => {
-                    setDraft(e.target.value);
+                    const v = e.target.value;
+                    setDraft(v);
+                    if (convKey) draftsRef.current[convKey] = v;
+                    if (sendError) setSendError("");
                     e.target.style.height = "auto";
                     e.target.style.height =
                       Math.min(e.target.scrollHeight, 180) + "px";
@@ -1639,6 +1816,120 @@ export default function ChatApp({
             })()}
           </div>
         </aside>
+      )}
+
+      {recipientPick && (
+        <div className="modal-backdrop" onClick={() => setRecipientPick(false)}>
+          <div
+            className="create-modal rp-modal"
+            role="dialog"
+            aria-label="New message"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setRecipientPick(false)}
+              aria-label="Close"
+            >
+              <Icon name="x" size={14} />
+            </button>
+            <div className="create-head">
+              <h3>New message</h3>
+              <p>Pick a friend to start a conversation.</p>
+            </div>
+            {friends.friends.length === 0 ? (
+              <div className="home-empty-mini">
+                Add a friend first — then you can message them here.
+              </div>
+            ) : (
+              <div className="rp-list">
+                {[...friends.friends]
+                  .sort((a, b) => Number(isOnline(b)) - Number(isOnline(a)))
+                  .map((f) => (
+                    <button
+                      key={f}
+                      className="rp-row"
+                      onClick={() => {
+                        setRecipientPick(false);
+                        setView({ type: "dm", id: f });
+                      }}
+                    >
+                      <span className="fcard-av" style={{ pointerEvents: "none" }}>
+                        <Avatar handle={f} url={avatars[f]} size={34} />
+                        <span
+                          className={`fcard-dot ${isOnline(f) ? "on" : "off"}`}
+                        />
+                      </span>
+                      <span className="rp-name">{f}</span>
+                      <span className="rp-presence">
+                        {isOnline(f) ? "Online" : "Offline"}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {statusOpen && (
+        <div className="modal-backdrop" onClick={() => setStatusOpen(false)}>
+          <div
+            className="create-modal"
+            role="dialog"
+            aria-label="Set a custom status"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setStatusOpen(false)}
+              aria-label="Close"
+            >
+              <Icon name="x" size={14} />
+            </button>
+            <div className="create-head">
+              <h3>Set a custom status</h3>
+              <p>Let people know what you&apos;re up to.</p>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveStatus();
+              }}
+            >
+              <label className="create-label" htmlFor="status-input">
+                Status
+              </label>
+              <input
+                id="status-input"
+                className="create-input"
+                autoFocus
+                value={statusDraft}
+                maxLength={80}
+                placeholder="e.g. Shipping Relay v2 🚀"
+                onChange={(e) => {
+                  setStatusDraft(e.target.value);
+                  if (statusSaved) setStatusSaved(false);
+                }}
+              />
+              <div className="create-foot">
+                {statusSaved && <span className="ok-text">Saved ✓</span>}
+                {statusDraft && (
+                  <button
+                    type="button"
+                    className="btnp"
+                    onClick={() => setStatusDraft("")}
+                  >
+                    Clear
+                  </button>
+                )}
+                <button type="submit" className="btnp primary">
+                  Save status
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {profile && (
@@ -2077,6 +2368,7 @@ function FriendsPanel(props: {
   addMsg: string;
   friendAction: (action: string, target: string) => void;
   openDM: (f: string) => void;
+  onNewMessage: () => void;
 }) {
   const { identity, friends, isOnline, avatars, activities, openProfile } =
     props;
@@ -2129,7 +2421,7 @@ function FriendsPanel(props: {
   };
 
   return (
-    <div className="home">
+    <div className="home-screen">
       <div className="home-hero">
         <div className="home-hello">Good to see you, {identity}</div>
         <div className="home-sub">
@@ -2147,14 +2439,14 @@ function FriendsPanel(props: {
               <small>By username</small>
             </span>
           </button>
-          {online.length > 0 && (
-            <button className="qpill" onClick={() => props.openDM(online[0])}>
+          {friends.friends.length > 0 && (
+            <button className="qpill" onClick={props.onNewMessage}>
               <span className="qic">
                 <Icon name="message" size={18} />
               </span>
               <span className="qt">
                 <b>New message</b>
-                <small>Start a DM</small>
+                <small>Pick a friend</small>
               </span>
             </button>
           )}
