@@ -13,15 +13,16 @@ import {
   joinGuild,
   leaveGuild,
 } from "@/app/lib/store";
-import { clean, handle } from "@/app/lib/util";
+import { clean } from "@/app/lib/util";
+import { serverIdentity } from "@/app/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
-  const me = handle(req.nextUrl.searchParams.get("me"));
+  const me = await serverIdentity(req.nextUrl.searchParams.get("me"));
   const gid = clean(req.nextUrl.searchParams.get("gid"), 16);
-  if (!me) return NextResponse.json({ error: "me required" }, { status: 400 });
+  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   if (gid) {
     const [guild, channels, member, members] = await Promise.all([
@@ -44,10 +45,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
   const b = body as Record<string, unknown>;
-  const me = handle(b.me);
+  const me = await serverIdentity(b.me);
   const action = clean(b.action, 20);
-  if (!me || !action) {
-    return NextResponse.json({ error: "me, action required" }, { status: 400 });
+  if (!me) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!action) {
+    return NextResponse.json({ error: "action required" }, { status: 400 });
   }
 
   if (action === "create") {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AccessToken } from "livekit-server-sdk";
-import { clean, handle } from "@/app/lib/util";
+import { clean } from "@/app/lib/util";
+import { serverIdentity } from "@/app/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,9 +17,9 @@ export async function GET(req: NextRequest) {
   }
 
   const room = clean(req.nextUrl.searchParams.get("room"), 40, "lounge");
-  const identity = handle(req.nextUrl.searchParams.get("identity"));
+  const identity = await serverIdentity(req.nextUrl.searchParams.get("identity"));
   if (!identity) {
-    return NextResponse.json({ error: "identity required" }, { status: 400 });
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
   const at = new AccessToken(apiKey, apiSecret, { identity, ttl: "1h" });

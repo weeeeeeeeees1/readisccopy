@@ -78,10 +78,13 @@ Identity (your Relay handle) is your Clerk **username**; if you don't enable
 usernames in Clerk, it falls back to your email's local part. To use usernames,
 turn them on in Clerk → **User & Authentication → Username**.
 
-Note: with Clerk on, only signed-in users can call the API. The handle is still
-taken from the client, so this isn't hardened against a signed-in user spoofing
-another's handle — a future step is deriving the handle from the session
-server-side.
+Note: with Clerk on, the handle is derived from the signed-in session
+server-side ([`app/lib/auth.ts`](app/lib/auth.ts)) and the client's claimed
+handle is ignored, so a signed-in user can only ever act as themselves. For
+best performance add a `username` claim to the Clerk session token (Sessions →
+Customize session token) so the server avoids a per-request user lookup. In
+name-based mode (no Clerk) there are no sessions, so handles are still trusted
+from the client — that mode is a demo and not secure.
 
 ## Run locally
 ```bash

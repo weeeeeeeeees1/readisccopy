@@ -10,8 +10,9 @@ import {
   durable,
   type Message,
 } from "@/app/lib/store";
-import { clean, handle, channelTopic } from "@/app/lib/util";
+import { clean, channelTopic } from "@/app/lib/util";
 import { publish } from "@/app/lib/pusher";
+import { serverIdentity } from "@/app/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   }
   const b = body as Record<string, unknown>;
   const content = clean(b.content, 2000);
-  const author = handle(b.author) || "guest";
+  const author = (await serverIdentity(b.author)) || "guest";
   const channel = clean(b.channel, 40, "general");
   const guild = clean(b.guild, 16);
   const image = clean(b.image, 2048);
@@ -65,12 +66,15 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const id = clean(b.id, 64);
-  const author = handle(b.author);
+  const author = await serverIdentity(b.author);
   const channel = clean(b.channel, 40, "general");
   const guild = clean(b.guild, 16);
   const content = clean(b.content, 2000);
-  if (!id || !author || !content) {
-    return NextResponse.json({ error: "id, author, content" }, { status: 400 });
+  if (!author) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!id || !content) {
+    return NextResponse.json({ error: "id, content" }, { status: 400 });
   }
   const updated = await editChannelMessage(guild, channel, id, author, content);
   if (!updated) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -81,11 +85,14 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const id = clean(b.id, 64);
-  const author = handle(b.author);
+  const author = await serverIdentity(b.author);
   const channel = clean(b.channel, 40, "general");
   const guild = clean(b.guild, 16);
-  if (!id || !author) {
-    return NextResponse.json({ error: "id, author" }, { status: 400 });
+  if (!author) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!id) {
+    return NextResponse.json({ error: "id required" }, { status: 400 });
   }
   const ok = await deleteChannelMessage(guild, channel, id, author);
   if (ok) await publish(channelTopic(guild, channel), "delete-message", { id });

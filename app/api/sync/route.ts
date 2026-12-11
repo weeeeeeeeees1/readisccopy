@@ -13,7 +13,8 @@ import {
   getAvatarModels,
   durable,
 } from "@/app/lib/store";
-import { clean, handle } from "@/app/lib/util";
+import { clean } from "@/app/lib/util";
+import { serverIdentity } from "@/app/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     body = {};
   }
   const b = body as Record<string, unknown>;
-  const me = handle(b.me);
+  const me = await serverIdentity(b.me);
   const avatar = clean(b.avatar, 2048);
   const activity = clean(b.activity, 60);
   const status = clean(b.status, 80);
