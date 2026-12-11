@@ -1,106 +1,92 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
-// Ready Player Me serves the creator per subdomain. "demo" works out of the
-// box; set NEXT_PUBLIC_RPM_SUBDOMAIN to your own RPM app subdomain for custom
-// branding/assets. `frameApi` turns on the postMessage event stream.
-const SUBDOMAIN = process.env.NEXT_PUBLIC_RPM_SUBDOMAIN || "demo";
-const IFRAME_SRC = `https://${SUBDOMAIN}.readyplayer.me/avatar?frameApi&clearCache`;
+import { useState } from "react";
+import Avatar3D from "./Avatar3D";
+import {
+  ACCESSORIES,
+  DEFAULT_AVATAR,
+  EXPRESSIONS,
+  EYE_COLORS,
+  FACIAL_HAIR,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  OUTFIT_COLORS,
+  SKIN_TONES,
+  randomConfig,
+  sanitizeConfig,
+  type AvatarConfig,
+} from "../lib/avatar";
 
 type Props = {
   me: string;
+  initial?: AvatarConfig | string | null;
   onClose: () => void;
-  onSaved?: (assets: { model: string; image: string }) => void;
+  onSaved?: (config: AvatarConfig) => void;
 };
 
-type RpmEvent = {
-  source?: string;
-  eventName?: string;
-  data?: { url?: string };
-};
+function Swatches({
+  colors,
+  value,
+  onChange,
+}: {
+  colors: string[];
+  value: string;
+  onChange: (c: string) => void;
+}) {
+  return (
+    <div className="swatches">
+      {colors.map((c) => (
+        <button
+          key={c}
+          type="button"
+          className={`swatch${value.toLowerCase() === c.toLowerCase() ? " on" : ""}`}
+          style={{ background: c }}
+          onClick={() => onChange(c)}
+          aria-label={c}
+        />
+      ))}
+    </div>
+  );
+}
 
-export default function AvatarEditor({ me, onClose, onSaved }: Props) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+export default function AvatarEditor({ me, initial, onClose, onSaved }: Props) {
+  const [config, setConfig] = useState<AvatarConfig>(
+    () => sanitizeConfig(initial ?? null) ?? DEFAULT_AVATAR
+  );
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle"
   );
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function save(avatarUrl: string) {
-      setStatus("saving");
-      setError("");
-      try {
-        const res = await fetch("/api/avatar", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ me, avatarId: avatarUrl }),
-        });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          model?: string;
-          image?: string;
-          error?: string;
-        };
-        if (!res.ok || !data.ok) {
-          setStatus("error");
-          setError(data.error || "Couldn't save that avatar.");
-          return;
-        }
-        setStatus("saved");
-        if (data.model && data.image) {
-          onSaved?.({ model: data.model, image: data.image });
-        }
-      } catch {
+  const set = <K extends keyof AvatarConfig>(k: K, v: AvatarConfig[K]) =>
+    setConfig((c) => ({ ...c, [k]: v }));
+
+  async function save() {
+    setStatus("saving");
+    setError("");
+    try {
+      const res = await fetch("/api/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ me, config }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        config?: AvatarConfig;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
         setStatus("error");
-        setError("Network error while saving.");
-      }
-    }
-
-    function onMessage(event: MessageEvent) {
-      // Only trust messages from the RPM frame itself.
-      let host = "";
-      try {
-        host = new URL(event.origin).hostname;
-      } catch {
+        setError(data.error || "Couldn't save your avatar.");
         return;
       }
-      if (host !== "readyplayer.me" && !host.endsWith(".readyplayer.me")) return;
-
-      // RPM posts JSON strings. Ignore everything else (other frames/origins).
-      let json: RpmEvent | null = null;
-      try {
-        json =
-          typeof event.data === "string"
-            ? (JSON.parse(event.data) as RpmEvent)
-            : (event.data as RpmEvent);
-      } catch {
-        return;
-      }
-      if (!json || json.source !== "readyplayerme") return;
-
-      // Subscribe to all v1 events once the frame signals it's ready.
-      if (json.eventName === "v1.frame.ready") {
-        iframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({
-            target: "readyplayerme",
-            type: "subscribe",
-            eventName: "v1.**",
-          }),
-          "*"
-        );
-      }
-
-      // Avatar finished: data.url is the GLB (models.readyplayer.me/<id>.glb).
-      if (json.eventName === "v1.avatar.exported" && json.data?.url) {
-        void save(json.data.url);
-      }
+      setStatus("saved");
+      onSaved?.(data.config ?? config);
+    } catch {
+      setStatus("error");
+      setError("Network error while saving.");
     }
-
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [me, onSaved]);
+  }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -110,31 +96,113 @@ export default function AvatarEditor({ me, onClose, onSaved }: Props) {
         </button>
         <div className="avatar-editor-head">
           <h3>Customize your avatar</h3>
-          <p className="muted">
-            Build a 3D avatar — when you finish in the editor it saves to your
-            profile automatically.
-          </p>
+          <p className="muted">Build a 3D avatar — drag the preview to spin it.</p>
         </div>
-        <iframe
-          ref={iframeRef}
-          title="Avatar creator"
-          className="avatar-editor-frame"
-          src={IFRAME_SRC}
-          allow="camera *; microphone *; clipboard-write"
-        />
+
+        <div className="avatar-editor-body">
+          <div className="avatar-editor-preview">
+            <Avatar3D config={config} size={260} spin interactive />
+          </div>
+
+          <div className="avatar-editor-controls">
+            <label>Skin</label>
+            <Swatches colors={SKIN_TONES} value={config.skin} onChange={(c) => set("skin", c)} />
+
+            <label>Hair style</label>
+            <div className="chip-row">
+              {HAIR_STYLES.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  className={`chip${config.hair === h ? " on" : ""}`}
+                  onClick={() => set("hair", h)}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+
+            <label>Hair color</label>
+            <Swatches
+              colors={HAIR_COLORS}
+              value={config.hairColor}
+              onChange={(c) => set("hairColor", c)}
+            />
+
+            <label>Facial hair</label>
+            <div className="chip-row">
+              {FACIAL_HAIR.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={`chip${config.facialHair === f ? " on" : ""}`}
+                  onClick={() => set("facialHair", f)}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+
+            <label>Eyes</label>
+            <Swatches colors={EYE_COLORS} value={config.eyes} onChange={(c) => set("eyes", c)} />
+
+            <label>Outfit</label>
+            <Swatches
+              colors={OUTFIT_COLORS}
+              value={config.outfit}
+              onChange={(c) => set("outfit", c)}
+            />
+
+            <label>Accessory</label>
+            <div className="chip-row">
+              {ACCESSORIES.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  className={`chip${config.accessory === a ? " on" : ""}`}
+                  onClick={() => set("accessory", a)}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+
+            <label>Expression</label>
+            <div className="chip-row">
+              {EXPRESSIONS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className={`chip${config.expression === e ? " on" : ""}`}
+                  onClick={() => set("expression", e)}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="ghost randomize"
+              onClick={() => setConfig(randomConfig())}
+            >
+              🎲 Randomize
+            </button>
+          </div>
+        </div>
+
         <div className="avatar-editor-foot">
           {status === "saving" && <span className="muted">Saving…</span>}
           {status === "saved" && (
             <span className="ok-text">Saved! Your avatar is updated.</span>
           )}
           {status === "error" && <span className="danger-text">{error}</span>}
-          {status === "saved" ? (
-            <button onClick={onClose}>Done</button>
-          ) : (
-            <button className="ghost" onClick={onClose}>
-              Cancel
-            </button>
-          )}
+          <button className="ghost" onClick={onClose}>
+            {status === "saved" ? "Close" : "Cancel"}
+          </button>
+          <button onClick={save} disabled={status === "saving"}>
+            Save avatar
+          </button>
         </div>
       </div>
     </div>

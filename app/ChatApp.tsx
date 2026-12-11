@@ -294,7 +294,7 @@ export default function ChatApp({
   const [friends, setFriends] = useState<FriendState>(EMPTY_FRIENDS);
   const [durable, setDurable] = useState<boolean | null>(null);
   const [avatars, setAvatars] = useState<Record<string, string>>({});
-  const [models, setModels] = useState<Record<string, string>>({});
+  const [configs, setConfigs] = useState<Record<string, string>>({});
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [activities, setActivities] = useState<Record<string, string>>({});
   const [myActivity, setMyActivity] = useState("");
@@ -396,7 +396,7 @@ export default function ChatApp({
         online: string[];
         friends: FriendState | null;
         avatars: Record<string, string>;
-        models: Record<string, string>;
+        configs: Record<string, string>;
         activities: Record<string, string>;
         statuses: Record<string, string>;
         durable: boolean;
@@ -404,7 +404,7 @@ export default function ChatApp({
       setOnline(data.online ?? []);
       if (data.friends) setFriends(data.friends);
       if (data.avatars) setAvatars(data.avatars);
-      if (data.models) setModels(data.models);
+      if (data.configs) setConfigs(data.configs);
       if (data.activities) setActivities(data.activities);
       if (data.statuses) setStatuses(data.statuses);
       setDurable(data.durable);
@@ -1073,7 +1073,7 @@ export default function ChatApp({
         )}
       </button>
       <button className="avatar-edit-btn" onClick={() => setEditingAvatar(true)}>
-        {models[identity] ? "Edit your 3D avatar" : "Create a 3D avatar"}
+        {configs[identity] ? "Edit your 3D avatar" : "Create a 3D avatar"}
       </button>
       <div className="note small">
         {durable === null
@@ -1281,7 +1281,7 @@ export default function ChatApp({
                 token={live.token}
                 me={identity}
                 avatars={avatars}
-                models={models}
+                configs={configs}
                 openProfile={setProfile}
                 onLeave={leaveVoice}
               />
@@ -1295,7 +1295,7 @@ export default function ChatApp({
               participants={participants}
               me={identity}
               avatars={avatars}
-              models={models}
+              configs={configs}
               openProfile={setProfile}
               join={joinVoice}
               leave={leaveVoice}
@@ -1597,7 +1597,7 @@ export default function ChatApp({
           handle={profile}
           me={identity}
           avatarUrl={avatars[profile]}
-          modelUrl={models[profile]}
+          config={configs[profile]}
           online={isOnline(profile)}
           activity={activities[profile]}
           status={statuses[profile]}
@@ -1628,10 +1628,13 @@ export default function ChatApp({
       {editingAvatar && (
         <AvatarEditor
           me={identity}
+          initial={configs[identity]}
           onClose={() => setEditingAvatar(false)}
-          onSaved={({ model, image }) => {
-            setAvatars((prev) => ({ ...prev, [identity]: image }));
-            setModels((prev) => ({ ...prev, [identity]: model }));
+          onSaved={(config) => {
+            setConfigs((prev) => ({
+              ...prev,
+              [identity]: JSON.stringify(config),
+            }));
             sync();
           }}
         />
@@ -1838,7 +1841,7 @@ function ProfileCard(props: {
   handle: string;
   me: string;
   avatarUrl?: string;
-  modelUrl?: string;
+  config?: string;
   online: boolean;
   activity?: string;
   status?: string;
@@ -1848,7 +1851,7 @@ function ProfileCard(props: {
   onAction: (action: string) => void;
   onEditAvatar: () => void;
 }) {
-  const { handle, avatarUrl, modelUrl, online, activity, status, relation } =
+  const { handle, avatarUrl, config, online, activity, status, relation } =
     props;
   return (
     <div className="modal-backdrop" onClick={props.onClose}>
@@ -1858,10 +1861,10 @@ function ProfileCard(props: {
         </button>
         <div className="profile-banner" />
         <div className="profile-body">
-          {modelUrl ? (
+          {config ? (
             <div className="profile-avatar-3d">
               <Avatar3D
-                url={modelUrl}
+                config={config}
                 size={200}
                 spin
                 interactive
@@ -2076,7 +2079,7 @@ function VoicePanel(props: {
   participants: string[];
   me: string;
   avatars: Record<string, string>;
-  models: Record<string, string>;
+  configs: Record<string, string>;
   openProfile: (h: string) => void;
   join: () => void;
   leave: () => void;
@@ -2102,9 +2105,9 @@ function VoicePanel(props: {
                 key={u}
                 onClick={() => props.openProfile(u)}
               >
-                {props.models[u] ? (
+                {props.configs[u] ? (
                   <Avatar3D
-                    url={props.models[u]}
+                    config={props.configs[u]}
                     size={72}
                     idle={false}
                     fallback={

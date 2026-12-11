@@ -13,9 +13,9 @@ connect Redis, fully functional in-memory if you don't.
   participants); falls back to a presence-only room shell when it isn't.
 - **Accounts** — real sign-in via Clerk when configured (API routes are
   protected); falls back to a name-based username gate when it isn't.
-- **3D avatars** — build a custom 3D avatar with Ready Player Me; it renders
-  (with idle breathing/blink, and talking animation in voice) in the profile
-  card and voice tiles, while the 2D render is reused everywhere else.
+- **3D avatars** — build a custom 3D avatar in-app (procedural three.js, no
+  external service); it renders with idle breathing/blink and talking animation
+  in the profile card and voice tiles.
 
 ## How it works
 - `POST /api/sync` — heartbeat + returns online users and your friend state
@@ -24,7 +24,7 @@ connect Redis, fully functional in-memory if you don't.
 - `GET|POST /api/dm` — direct messages between `me` and `peer`.
 - `POST /api/friends` — `request` / `accept` / `decline` / `remove`.
 - `GET|POST /api/voice` — join/leave/ping a voice room; returns participants.
-- `POST /api/avatar` — set your own 3D avatar from a Ready Player Me id/URL.
+- `POST /api/avatar` — set your own 3D avatar (a small procedural config).
 
 All server state lives behind [`app/lib/store.ts`](app/lib/store.ts), which uses
 Redis when configured and an in-memory fallback otherwise.

@@ -10,7 +10,7 @@ import {
   getActivities,
   setStatus,
   getStatuses,
-  getAvatarModels,
+  getAvatarConfigs,
   durable,
 } from "@/app/lib/store";
 import { clean } from "@/app/lib/util";
@@ -32,19 +32,19 @@ export async function POST(req: NextRequest) {
   const activity = clean(b.activity, 60);
   const status = clean(b.status, 80);
   if (!me) {
-    const [online, avatars, activities, statuses, models] = await Promise.all([
+    const [online, avatars, activities, statuses, configs] = await Promise.all([
       onlineUsers(),
       getAvatars(),
       getActivities(),
       getStatuses(),
-      getAvatarModels(),
+      getAvatarConfigs(),
     ]);
     return NextResponse.json({
       online,
       avatars,
       activities,
       statuses,
-      models,
+      configs,
       durable,
       friends: null,
     });
@@ -53,14 +53,14 @@ export async function POST(req: NextRequest) {
   await heartbeat(me);
   if (b.activity !== undefined) await setActivity(me, activity);
   if (b.status !== undefined) await setStatus(me, status);
-  const [online, friends, avatars, activities, statuses, models] =
+  const [online, friends, avatars, activities, statuses, configs] =
     await Promise.all([
       onlineUsers(),
       getFriendState(me),
       getAvatars(),
       getActivities(),
       getStatuses(),
-      getAvatarModels(),
+      getAvatarConfigs(),
     ]);
   // Seed the account photo only if nothing is stored yet, so a custom avatar
   // set via /api/avatar wins and isn't overwritten each sync.
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     avatars,
     activities,
     statuses,
-    models,
+    configs,
     durable,
   });
 }
