@@ -254,9 +254,19 @@ type FriendState = { friends: string[]; incoming: string[]; outgoing: string[] }
 type Guild = { id: string; name: string; owner: string };
 type View =
   | { type: "friends" }
+  | { type: "dms" } // DMs section, no conversation selected yet
   | { type: "dm"; id: string }
+  | { type: "servers" } // Servers section, no server selected yet
   | { type: "channel"; gid: string; id: string }
   | { type: "voice"; gid: string };
+
+// The dock has three primary sections; every view maps to one of them.
+type DockSection = "home" | "dms" | "servers";
+function sectionOf(v: View): DockSection {
+  if (v.type === "friends") return "home";
+  if (v.type === "dms" || v.type === "dm") return "dms";
+  return "servers"; // servers | channel | voice
+}
 type Dialog =
   | null
   | { kind: "create" }
@@ -284,6 +294,14 @@ export default function ChatApp({
   avatarUrl?: string;
 }) {
   const [view, setView] = useState<View>({ type: "friends" });
+  const section = sectionOf(view);
+  // Dock popovers (Create / Profile).
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  // Remember the last conversation / server so the dock returns you there.
+  const lastDmRef = useRef<string | null>(null);
+  const lastServerRef = useRef<{ gid: string; id: string } | null>(null);
+  const [dmSearch, setDmSearch] = useState("");
 
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [channels, setChannels] = useState<string[]>(["general"]);
@@ -369,6 +387,31 @@ export default function ChatApp({
   const activeGid =
     view.type === "channel" || view.type === "voice" ? view.gid : null;
   const activeGuild = guilds.find((g) => g.id === activeGid) || null;
+
+  // Remember where you were in DMs / Servers so the dock can take you back.
+  useEffect(() => {
+    if (view.type === "dm") lastDmRef.current = view.id;
+    if (view.type === "channel")
+      lastServerRef.current = { gid: view.gid, id: view.id };
+  }, [view]);
+
+  // Dock navigation — client-side state changes only (no reload, no socket drop).
+  function goHome() {
+    setView({ type: "friends" });
+  }
+  function goDms() {
+    const last = lastDmRef.current;
+    if (last && friends.friends.includes(last)) setView({ type: "dm", id: last });
+    else setView({ type: "dms" });
+  }
+  function goServers() {
+    const last = lastServerRef.current;
+    if (last && guilds.some((g) => g.id === last.gid))
+      setView({ type: "channel", gid: last.gid, id: last.id });
+    else if (guilds.length > 0)
+      setView({ type: "channel", gid: guilds[0].id, id: "general" });
+    else setView({ type: "servers" });
+  }
   const viewKey =
     view.type === "channel"
       ? `c:${view.gid}:${view.id}`
@@ -1116,16 +1159,32 @@ export default function ChatApp({
 
   // close any open overlay with Escape
   useEffect(() => {
-    if (!dialog && !recipientPick && !statusOpen) return;
+    if (
+      !dialog &&
+      !recipientPick &&
+      !statusOpen &&
+      !createMenuOpen &&
+      !profileMenuOpen
+    )
+      return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (recipientPick) setRecipientPick(false);
+      if (createMenuOpen) setCreateMenuOpen(false);
+      else if (profileMenuOpen) setProfileMenuOpen(false);
+      else if (recipientPick) setRecipientPick(false);
       else if (statusOpen) setStatusOpen(false);
       else if (dialog && !creating) setDialog(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, creating, recipientPick, statusOpen]);
+  }, [
+    dialog,
+    creating,
+    recipientPick,
+    statusOpen,
+    createMenuOpen,
+    profileMenuOpen,
+  ]);
 
   // ---- guild / dialog actions ----
   // Always resolves to an object so callers never crash on a network error or a
@@ -1252,247 +1311,281 @@ export default function ChatApp({
         ? `@ ${view.id}`
         : view.type === "voice"
           ? `${activeGuild?.name ?? "Voice"} — voice`
-          : "Friends";
+          : view.type === "dms"
+            ? "Direct Messages"
+            : view.type === "servers"
+              ? "Servers"
+              : "Friends";
 
-  const meFooter = (
-    <div className="me">
-      <div className="me-row">
-        <button
-          className="me-avatar"
-          onClick={() => setProfile(identity)}
-          title="View your profile"
-        >
-          <Avatar handle={identity} url={avatars[identity]} size={34} />
-          <span className="dot on" />
-        </button>
-        <span className="me-name">{identity}</span>
-        {accountControl ? (
-          <span className="me-account">{accountControl}</span>
-        ) : (
-          <button className="link" onClick={onSwitch}>
-            {switchLabel}
-          </button>
-        )}
-      </div>
-      {myActivity && (
-        <div className="me-activity">
-          <Icon name="gamepad" size={13} /> Playing {myActivity}
-        </div>
-      )}
-      <button className="me-status" onClick={setStatusPrompt}>
-        {myStatus ? (
-          <>
-            <Icon name="message" size={12} /> {myStatus}
-          </>
-        ) : (
-          "Set a custom status"
-        )}
-      </button>
-      <button className="avatar-edit-btn" onClick={() => setEditingAvatar(true)}>
-        {configs[identity] ? "Edit your 3D avatar" : "Create a 3D avatar"}
-      </button>
-      <div className="note small">
-        {durable === null
-          ? "Connecting…"
-          : durable
-            ? "Synced across everyone"
-            : "In-memory mode (resets on cold starts)"}
-      </div>
-      <a className="download-link" href={DOWNLOAD_URL}>
-        <Icon name="download" size={13} /> Get the Windows app
-      </a>
-      <a className="download-link" href={MAC_DOWNLOAD_URL}>
-        <Icon name="download" size={13} /> Get the Mac app
-      </a>
-    </div>
-  );
+  // The section name shown in the global top bar.
+  const sectionTitle =
+    section === "home"
+      ? "Home"
+      : section === "dms"
+        ? "Direct Messages"
+        : activeGuild?.name ?? "Servers";
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
+    <div className="app app-shell">
+      <header className="topbar">
+        <div className="topbar-brand">
           <span className="brand-dot" />
           Relay
         </div>
+        <div className="topbar-section">{sectionTitle}</div>
+      </header>
 
-        <div className="sidebar-scroll">
-          {/* Consolidated navigation: Home + named servers in one place,
-              replacing the separate Discord-style icon rail. */}
-          <nav className="nav-switch" aria-label="Destinations">
-            <button
-              className={`nav-dest${view.type === "friends" || view.type === "dm" ? " active" : ""}`}
-              aria-current={
-                view.type === "friends" || view.type === "dm"
-                  ? "page"
-                  : undefined
-              }
-              onClick={() => setView({ type: "friends" })}
-            >
-              <span className="nav-ico">
-                <Icon name="home" size={17} />
-              </span>
-              <span className="nav-label">Home</span>
-              {friends.incoming.length > 0 && (
-                <span className="badge">{friends.incoming.length}</span>
-              )}
-            </button>
-
-            <div className="nav-section-label">Servers</div>
-            {guilds.length === 0 && (
-              <div className="hint nav-hint">
-                No servers yet — create or join one.
-              </div>
-            )}
-            {guilds.map((g) => (
+      <div className="workspace">
+        {/* Contextual conversation sidebar (DMs section) */}
+        {section === "dms" && (
+          <aside className="ctx-sidebar dm-sidebar" aria-label="Conversations">
+            <div className="ctx-head">
+              <span className="ctx-title">Messages</span>
               <button
-                key={g.id}
-                className={`nav-dest${activeGid === g.id ? " active" : ""}`}
-                aria-current={activeGid === g.id ? "page" : undefined}
-                title={g.name}
-                onClick={() =>
-                  setView({ type: "channel", gid: g.id, id: "general" })
-                }
+                className="ctx-icon-btn"
+                title="New message"
+                aria-label="New message"
+                onClick={() => setRecipientPick(true)}
               >
-                <span className="nav-ico server-ico">
-                  {g.name.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="nav-label">{g.name}</span>
+                <Icon name="plus" size={16} />
               </button>
-            ))}
-            <button
-              className="nav-add"
-              onClick={() => openDialog("create")}
-            >
-              <Icon name="plus" size={15} /> Create a server
-            </button>
-            <button className="nav-add" onClick={() => openDialog("join")}>
-              <Icon name="login" size={15} /> Join a server
-            </button>
-          </nav>
-
-          <div className="sidebar-sep" role="separator" />
-
-          {/* Contextual pane: a server's channels, or your DMs. */}
-          {activeGid ? (
-            <>
-              <div className="context-head">
-                <span className="context-title" title={activeGuild?.name}>
-                  {activeGuild?.name ?? "Server"}
-                </span>
-                <div className="guild-actions">
-                  <button
-                    className="leave-btn"
-                    onClick={() => setShowMembers((v) => !v)}
-                    title="Toggle member list"
-                    aria-label="Toggle member list"
-                  >
-                    <Icon name="users" size={16} />
-                  </button>
-                  <button className="invite-btn" onClick={makeInvite}>
-                    Invite
-                  </button>
-                  <button
-                    className="leave-btn"
-                    onClick={leaveServer}
-                    title="Leave server"
-                    aria-label="Leave server"
-                  >
-                    <Icon name="logout" size={16} />
-                  </button>
+            </div>
+            <div className="dm-search">
+              <Icon name="search" size={15} />
+              <input
+                value={dmSearch}
+                placeholder="Search DMs"
+                aria-label="Search direct messages"
+                onChange={(e) => setDmSearch(e.target.value)}
+              />
+            </div>
+            <div className="ctx-scroll">
+              {friends.friends.length === 0 ? (
+                <div className="ctx-empty">
+                  Add friends to start a conversation.
                 </div>
-              </div>
-              <nav className="channels" aria-label="Channels">
-                <div className="channels-label">
-                  Text Channels
-                  {isOwner && (
+              ) : (
+                [...friends.friends]
+                  .filter((f) =>
+                    f.toLowerCase().includes(dmSearch.trim().toLowerCase())
+                  )
+                  .sort((a, b) => Number(isOnline(b)) - Number(isOnline(a)))
+                  .map((f) => (
                     <button
-                      className="mini-add"
-                      title="Add channel"
-                      aria-label="Add channel"
-                      onClick={() => openDialog("addChannel")}
+                      key={f}
+                      className={`dm-row${view.type === "dm" && view.id === f ? " active" : ""}`}
+                      onClick={() => setView({ type: "dm", id: f })}
                     >
-                      <Icon name="plus" size={15} />
+                      <span className="dm-av">
+                        <Avatar handle={f} url={avatars[f]} size={34} />
+                        <span
+                          className={`dm-dot ${isOnline(f) ? "on" : "off"}`}
+                        />
+                      </span>
+                      <span className="dm-meta">
+                        <span className="dm-name">{f}</span>
+                        <span className="dm-sub">
+                          {activities[f]
+                            ? activities[f]
+                            : isOnline(f)
+                              ? "Online"
+                              : "Offline"}
+                        </span>
+                      </span>
                     </button>
-                  )}
+                  ))
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* Contextual server/channel sidebar (Servers section) */}
+        {section === "servers" && (
+          <aside
+            className="ctx-sidebar server-sidebar"
+            aria-label="Server navigation"
+          >
+            <div className="server-switch" aria-label="Your servers">
+              {guilds.map((g) => (
+                <button
+                  key={g.id}
+                  className={`server-chip${activeGid === g.id ? " active" : ""}`}
+                  title={g.name}
+                  aria-label={`${g.name} server`}
+                  aria-current={activeGid === g.id ? "page" : undefined}
+                  onClick={() =>
+                    setView({ type: "channel", gid: g.id, id: "general" })
+                  }
+                >
+                  {g.name.slice(0, 2).toUpperCase()}
+                </button>
+              ))}
+              <button
+                className="server-chip add"
+                title="Create a server"
+                aria-label="Create a server"
+                onClick={() => openDialog("create")}
+              >
+                <Icon name="plus" size={17} />
+              </button>
+              <button
+                className="server-chip add"
+                title="Join a server"
+                aria-label="Join a server with an invite"
+                onClick={() => openDialog("join")}
+              >
+                <Icon name="login" size={16} />
+              </button>
+            </div>
+
+            {activeGid ? (
+              <div className="server-channels">
+                <div className="ctx-head">
+                  <span className="ctx-title" title={activeGuild?.name}>
+                    {activeGuild?.name ?? "Server"}
+                  </span>
+                  <div className="guild-actions">
+                    <button
+                      className="leave-btn"
+                      onClick={() => setShowMembers((v) => !v)}
+                      title="Toggle member list"
+                      aria-label="Toggle member list"
+                    >
+                      <Icon name="users" size={16} />
+                    </button>
+                    <button className="invite-btn" onClick={makeInvite}>
+                      Invite
+                    </button>
+                    <button
+                      className="leave-btn"
+                      onClick={leaveServer}
+                      title="Leave server"
+                      aria-label="Leave server"
+                    >
+                      <Icon name="logout" size={16} />
+                    </button>
+                  </div>
                 </div>
-                {channels.map((c) => (
-                  <div className="channel-row" key={c}>
-                    <button
-                      className={`channel${view.type === "channel" && view.id === c ? " active" : ""}`}
-                      onClick={() =>
-                        setView({ type: "channel", gid: activeGid, id: c })
-                      }
-                    >
-                      <span className="hash">#</span>
-                      {c}
-                    </button>
-                    {isOwner && c !== "general" && (
+                <nav className="channels" aria-label="Channels">
+                  <div className="channels-label">
+                    Text Channels
+                    {isOwner && (
                       <button
-                        className="chan-del"
-                        title={`Delete #${c}`}
-                        aria-label={`Delete channel ${c}`}
-                        onClick={() => deleteChannel(c)}
+                        className="mini-add"
+                        title="Add channel"
+                        aria-label="Add channel"
+                        onClick={() => openDialog("addChannel")}
                       >
-                        <Icon name="x" size={14} />
+                        <Icon name="plus" size={15} />
                       </button>
                     )}
                   </div>
-                ))}
-                <div className="channels-label">Voice</div>
+                  {channels.map((c) => (
+                    <div className="channel-row" key={c}>
+                      <button
+                        className={`channel${view.type === "channel" && view.id === c ? " active" : ""}`}
+                        onClick={() =>
+                          setView({ type: "channel", gid: activeGid, id: c })
+                        }
+                      >
+                        <span className="hash">#</span>
+                        {c}
+                      </button>
+                      {isOwner && c !== "general" && (
+                        <button
+                          className="chan-del"
+                          title={`Delete #${c}`}
+                          aria-label={`Delete channel ${c}`}
+                          onClick={() => deleteChannel(c)}
+                        >
+                          <Icon name="x" size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <div className="channels-label">Voice</div>
+                  <button
+                    className={`channel${view.type === "voice" ? " active" : ""}`}
+                    onClick={() => setView({ type: "voice", gid: activeGid })}
+                  >
+                    <Icon name="volume" size={15} /> lounge
+                    {view.type === "voice" && participants.length > 0 && (
+                      <span className="count">{participants.length}</span>
+                    )}
+                  </button>
+                </nav>
+              </div>
+            ) : (
+              <div className="ctx-empty-block">
+                <h4>No server selected</h4>
+                <p>Pick a server above, or start your first one.</p>
                 <button
-                  className={`channel${view.type === "voice" ? " active" : ""}`}
-                  onClick={() => setView({ type: "voice", gid: activeGid })}
+                  className="btnp primary"
+                  onClick={() => openDialog("create")}
                 >
-                  <Icon name="volume" size={15} /> lounge
-                  {view.type === "voice" && participants.length > 0 && (
-                    <span className="count">{participants.length}</span>
-                  )}
+                  Create a server
                 </button>
-              </nav>
-            </>
-          ) : (
-            <nav className="channels" aria-label="Direct messages">
-              <div className="channels-label">Direct Messages</div>
-              {friends.friends.length === 0 && (
-                <div className="hint">Add friends to DM them.</div>
-              )}
-              {friends.friends.map((f) => (
-                <button
-                  key={f}
-                  className={`channel${view.type === "dm" && view.id === f ? " active" : ""}`}
-                  onClick={() => setView({ type: "dm", id: f })}
-                >
-                  <span className={`dot ${isOnline(f) ? "on" : "off"}`} />
-                  <Avatar handle={f} url={avatars[f]} size={20} />
-                  {f}
+                <button className="btnp" onClick={() => openDialog("join")}>
+                  Join with an invite
                 </button>
-              ))}
-            </nav>
-          )}
-        </div>
-
-        {meFooter}
-      </aside>
+              </div>
+            )}
+          </aside>
+        )}
 
       <main className="main">
-        <header className="header">
-          <span className="header-title">{header}</span>
-          {(view.type === "channel" || view.type === "dm") && (
-            <div className="header-actions">
-              <button title="Pinned messages" onClick={openPins}>
-                <Icon name="pin" size={16} />
-              </button>
+        {(view.type === "channel" || view.type === "dm" || view.type === "voice") && (
+          <header className="header">
+            <span className="header-title">{header}</span>
+            {(view.type === "channel" || view.type === "dm") && (
+              <div className="header-actions">
+                <button title="Pinned messages" onClick={openPins}>
+                  <Icon name="pin" size={16} />
+                </button>
+                <button
+                  title="Search messages"
+                  onClick={() => setSearch({ q: "", results: null })}
+                >
+                  <Icon name="search" size={16} />
+                </button>
+              </div>
+            )}
+          </header>
+        )}
+
+        {view.type === "dms" ? (
+          <div className="main-empty">
+            <div className="main-empty-inner">
+              <Icon name="message" size={40} />
+              <h3>Your messages</h3>
+              <p>Pick a conversation on the left, or start a new one.</p>
               <button
-                title="Search messages"
-                onClick={() => setSearch({ q: "", results: null })}
+                className="btnp primary"
+                onClick={() => setRecipientPick(true)}
               >
-                <Icon name="search" size={16} />
+                New message
               </button>
             </div>
-          )}
-        </header>
-
-        {view.type === "friends" ? (
+          </div>
+        ) : view.type === "servers" ? (
+          <div className="main-empty">
+            <div className="main-empty-inner">
+              <Icon name="users" size={40} />
+              <h3>Servers</h3>
+              <p>
+                {guilds.length === 0
+                  ? "You haven't joined any servers yet."
+                  : "Pick a server on the left to jump into its channels."}
+              </p>
+              <button
+                className="btnp primary"
+                onClick={() => openDialog("create")}
+              >
+                Create a server
+              </button>
+            </div>
+          </div>
+        ) : view.type === "friends" ? (
           <FriendsPanel
             identity={identity}
             friends={friends}
@@ -1857,6 +1950,200 @@ export default function ChatApp({
           </div>
         </aside>
       )}
+      </div>
+
+      {/* Floating curved navigation hub — Relay's primary global nav */}
+      <div className="dock-wrap">
+        {createMenuOpen && (
+          <>
+            <div
+              className="popover-scrim"
+              onClick={() => setCreateMenuOpen(false)}
+            />
+            <div
+              className="dock-popover create-popover"
+              role="menu"
+              aria-label="Create"
+            >
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setCreateMenuOpen(false);
+                  openDialog("create");
+                }}
+              >
+                <Icon name="plus" size={16} /> Create a server
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setCreateMenuOpen(false);
+                  openDialog("join");
+                }}
+              >
+                <Icon name="login" size={16} /> Join a server
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setCreateMenuOpen(false);
+                  setRecipientPick(true);
+                }}
+              >
+                <Icon name="message" size={16} /> New message
+              </button>
+            </div>
+          </>
+        )}
+
+        {profileMenuOpen && (
+          <>
+            <div
+              className="popover-scrim"
+              onClick={() => setProfileMenuOpen(false)}
+            />
+            <div
+              className="dock-popover profile-popover"
+              role="menu"
+              aria-label="Account"
+            >
+              <div className="pp-head">
+                <Avatar handle={identity} url={avatarUrl} size={40} />
+                <div className="pp-id">
+                  <span className="pp-name">{identity}</span>
+                  <span className="pp-sub">
+                    {myActivity
+                      ? `Playing ${myActivity}`
+                      : myStatus || "Online"}
+                  </span>
+                </div>
+              </div>
+              <div className="pp-sep" role="separator" />
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setProfile(identity);
+                }}
+              >
+                <Icon name="users" size={16} /> My profile
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setStatusPrompt();
+                }}
+              >
+                <Icon name="message" size={16} /> Set status
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setEditingAvatar(true);
+                }}
+              >
+                <Icon name="edit" size={16} />{" "}
+                {configs[identity] ? "Customize avatar" : "Create 3D avatar"}
+              </button>
+              {accountControl ? (
+                <div className="pp-account">{accountControl}</div>
+              ) : (
+                onSwitch && (
+                  <button role="menuitem" onClick={onSwitch}>
+                    <Icon name="logout" size={16} /> {switchLabel ?? "Switch"}
+                  </button>
+                )
+              )}
+              <div className="pp-sep" role="separator" />
+              <a className="pp-link" href={DOWNLOAD_URL}>
+                <Icon name="download" size={15} /> Windows app
+              </a>
+              <a className="pp-link" href={MAC_DOWNLOAD_URL}>
+                <Icon name="download" size={15} /> Mac app
+              </a>
+              <div className="pp-note">
+                {durable === null
+                  ? "Connecting…"
+                  : durable
+                    ? "Synced across everyone"
+                    : "In-memory mode (resets on cold starts)"}
+              </div>
+            </div>
+          </>
+        )}
+
+        <nav className="dock" aria-label="Primary">
+          <button
+            className={`dock-item${section === "home" ? " active" : ""}`}
+            aria-current={section === "home" ? "page" : undefined}
+            aria-label="Home"
+            title="Home"
+            onClick={goHome}
+          >
+            <Icon name="home" size={22} />
+            <span className="dock-label">Home</span>
+            {friends.incoming.length > 0 && (
+              <span className="dock-badge">{friends.incoming.length}</span>
+            )}
+          </button>
+
+          <button
+            className={`dock-item${section === "dms" ? " active" : ""}`}
+            aria-current={section === "dms" ? "page" : undefined}
+            aria-label="Direct messages"
+            title="DMs"
+            onClick={goDms}
+          >
+            <Icon name="message" size={22} />
+            <span className="dock-label">DMs</span>
+          </button>
+
+          <button
+            className="dock-create"
+            aria-label="Create"
+            aria-haspopup="menu"
+            aria-expanded={createMenuOpen}
+            title="Create"
+            onClick={() => {
+              setProfileMenuOpen(false);
+              setCreateMenuOpen((v) => !v);
+            }}
+          >
+            <Icon name="plus" size={24} />
+          </button>
+
+          <button
+            className={`dock-item${section === "servers" ? " active" : ""}`}
+            aria-current={section === "servers" ? "page" : undefined}
+            aria-label="Servers"
+            title="Servers"
+            onClick={goServers}
+          >
+            <Icon name="users" size={22} />
+            <span className="dock-label">Servers</span>
+          </button>
+
+          <button
+            className={`dock-item dock-profile${profileMenuOpen ? " active" : ""}`}
+            aria-label="Account"
+            aria-haspopup="menu"
+            aria-expanded={profileMenuOpen}
+            title={identity}
+            onClick={() => {
+              setCreateMenuOpen(false);
+              setProfileMenuOpen((v) => !v);
+            }}
+          >
+            <span className="dock-av">
+              <Avatar handle={identity} url={avatarUrl} size={30} />
+              <span className="dock-av-dot" />
+            </span>
+            <span className="dock-label">You</span>
+          </button>
+        </nav>
+      </div>
 
       {recipientPick && (
         <div className="modal-backdrop" onClick={() => setRecipientPick(false)}>
