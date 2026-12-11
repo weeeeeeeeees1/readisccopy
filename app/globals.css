@@ -1449,6 +1449,105 @@ button.danger {
   border: 1px solid var(--border);
 }
 
+/* ---- avatar editor (Ready Player Me) ---- */
+.avatar-edit-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  text-align: left;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.avatar-edit-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.avatar-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 96vw);
+  height: min(720px, 92vh);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.avatar-editor-head {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.avatar-editor-head h3 {
+  margin: 0 0 4px;
+}
+.avatar-editor-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--bg);
+}
+.avatar-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+.ok-text {
+  color: #3fb950;
+  font-size: 13px;
+}
+.danger-text {
+  color: #f0686b;
+  font-size: 13px;
+}
+
+/* ---- 3D avatar canvas ---- */
+.avatar3d {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.avatar3d canvas {
+  display: block;
+  cursor: grab;
+}
+.avatar3d canvas:active {
+  cursor: grabbing;
+}
+.avatar3d-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.voice-tile .avatar3d canvas {
+  cursor: pointer;
+}
+.profile-avatar-3d {
+  margin-top: -48px;
+  margin-bottom: 4px;
+}
+
+/* ---- active speaker highlight ---- */
+.voice-tile .avatar-img,
+.voice-tile .avatar-initials,
+.voice-tile .avatar3d {
+  transition: box-shadow 0.15s ease;
+}
+.voice-tile.speaking .avatar-img,
+.voice-tile.speaking .avatar-initials,
+.voice-tile.speaking .avatar3d {
+  box-shadow: 0 0 0 3px var(--accent), 0 0 16px var(--accent);
+}
+
 @media (max-width: 640px) {
   .sidebar {
     width: 180px;

@@ -8,16 +8,20 @@ import {
 } from "@/app/lib/store";
 import { clean, handle, dmTopic } from "@/app/lib/util";
 import { publish } from "@/app/lib/pusher";
+import { serverIdentity } from "@/app/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
-  const me = handle(req.nextUrl.searchParams.get("me"));
+  const me = await serverIdentity(req.nextUrl.searchParams.get("me"));
   const peer = handle(req.nextUrl.searchParams.get("peer"));
   const since = Number(req.nextUrl.searchParams.get("since") ?? 0) || 0;
-  if (!me || !peer) {
-    return NextResponse.json({ error: "me and peer required" }, { status: 400 });
+  if (!me) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!peer) {
+    return NextResponse.json({ error: "peer required" }, { status: 400 });
   }
   const messages = await getDirectMessages(me, peer, since);
   return NextResponse.json({ messages, now: Date.now() });
@@ -31,12 +35,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
   const b = body as Record<string, unknown>;
-  const me = handle(b.me);
+  const me = await serverIdentity(b.me);
   const peer = handle(b.peer);
   const content = clean(b.content, 2000);
   const image = clean(b.image, 2048);
-  if (!me || !peer) {
-    return NextResponse.json({ error: "me and peer required" }, { status: 400 });
+  if (!me) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!peer) {
+    return NextResponse.json({ error: "peer required" }, { status: 400 });
   }
   if (!content && !image) {
     return NextResponse.json({ error: "empty message" }, { status: 400 });
@@ -56,12 +63,15 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const me = handle(b.me);
+  const me = await serverIdentity(b.me);
   const peer = handle(b.peer);
   const id = clean(b.id, 64);
   const content = clean(b.content, 2000);
-  if (!me || !peer || !id || !content) {
-    return NextResponse.json({ error: "me, peer, id, content" }, { status: 400 });
+  if (!me) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!peer || !id || !content) {
+    return NextResponse.json({ error: "peer, id, content" }, { status: 400 });
   }
   const updated = await editDirectMessage(me, peer, id, me, content);
   if (!updated) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -71,11 +81,14 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const me = handle(b.me);
+  const me = await serverIdentity(b.me);
   const peer = handle(b.peer);
   const id = clean(b.id, 64);
-  if (!me || !peer || !id) {
-    return NextResponse.json({ error: "me, peer, id" }, { status: 400 });
+  if (!me) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!peer || !id) {
+    return NextResponse.json({ error: "peer, id" }, { status: 400 });
   }
   const ok = await deleteDirectMessage(me, peer, id, me);
   if (ok) await publish(dmTopic(me, peer), "delete-message", { id });

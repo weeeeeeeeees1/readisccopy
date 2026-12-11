@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { joinVoice, leaveVoice, voiceParticipants } from "@/app/lib/store";
-import { clean, handle } from "@/app/lib/util";
+import { clean } from "@/app/lib/util";
+import { serverIdentity } from "@/app/lib/auth";
 
 // Voice is a UI shell for now: this tracks *who is in a room* (via presence)
 // so the participant list is real, but it carries NO audio. Wire a real-time
@@ -22,11 +23,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
   const b = body as Record<string, unknown>;
-  const me = handle(b.me);
+  const me = await serverIdentity(b.me);
   const room = clean(b.room, 40, "lounge");
   const action = clean(b.action, 20, "ping");
   if (!me) {
-    return NextResponse.json({ error: "me required" }, { status: 400 });
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   if (action === "leave") {
     await leaveVoice(room, me);

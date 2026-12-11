@@ -13,6 +13,9 @@ connect Redis, fully functional in-memory if you don't.
   participants); falls back to a presence-only room shell when it isn't.
 - **Accounts** — real sign-in via Clerk when configured (API routes are
   protected); falls back to a name-based username gate when it isn't.
+- **3D avatars** — build a custom 3D avatar with Ready Player Me; it renders
+  (with idle breathing/blink, and talking animation in voice) in the profile
+  card and voice tiles, while the 2D render is reused everywhere else.
 
 ## How it works
 - `POST /api/sync` — heartbeat + returns online users and your friend state
@@ -21,6 +24,7 @@ connect Redis, fully functional in-memory if you don't.
 - `GET|POST /api/dm` — direct messages between `me` and `peer`.
 - `POST /api/friends` — `request` / `accept` / `decline` / `remove`.
 - `GET|POST /api/voice` — join/leave/ping a voice room; returns participants.
+- `POST /api/avatar` — set your own 3D avatar from a Ready Player Me id/URL.
 
 All server state lives behind [`app/lib/store.ts`](app/lib/store.ts), which uses
 Redis when configured and an in-memory fallback otherwise.
@@ -74,10 +78,13 @@ Identity (your Relay handle) is your Clerk **username**; if you don't enable
 usernames in Clerk, it falls back to your email's local part. To use usernames,
 turn them on in Clerk → **User & Authentication → Username**.
 
-Note: with Clerk on, only signed-in users can call the API. The handle is still
-taken from the client, so this isn't hardened against a signed-in user spoofing
-another's handle — a future step is deriving the handle from the session
-server-side.
+Note: with Clerk on, the handle is derived from the signed-in session
+server-side ([`app/lib/auth.ts`](app/lib/auth.ts)) and the client's claimed
+handle is ignored, so a signed-in user can only ever act as themselves. For
+best performance add a `username` claim to the Clerk session token (Sessions →
+Customize session token) so the server avoids a per-request user lookup. In
+name-based mode (no Clerk) there are no sessions, so handles are still trusted
+from the client — that mode is a demo and not secure.
 
 ## Run locally
 ```bash
