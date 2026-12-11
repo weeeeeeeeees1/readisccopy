@@ -51,75 +51,7 @@ body {
   overflow: hidden;
 }
 
-/* ---- server rail ---- */
-.rail {
-  width: 68px;
-  flex-shrink: 0;
-  background: #0f1012;
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 0;
-  overflow-y: auto;
-}
-.rail-btn {
-  width: 46px;
-  height: 46px;
-  border-radius: 24px;
-  border: none;
-  background: var(--bg-input);
-  color: var(--text);
-  font-weight: 700;
-  font-size: 15px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: border-radius 0.15s, background 0.15s;
-  flex-shrink: 0;
-}
-.rail-btn:hover {
-  border-radius: 16px;
-  background: var(--accent);
-  color: #fff;
-}
-.rail-btn.active {
-  border-radius: 16px;
-  background: var(--accent);
-  color: #fff;
-}
-.rail-btn.home {
-  background: var(--bg-input);
-}
-.rail-btn.add {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--accent);
-  font-size: 20px;
-}
-.rail-btn.add:hover {
-  background: var(--accent);
-  color: #fff;
-}
-.rail-sep {
-  width: 32px;
-  height: 2px;
-  background: var(--border);
-  border-radius: 1px;
-  flex-shrink: 0;
-}
-
 /* ---- guild sidebar header ---- */
-.guild-brand {
-  justify-content: space-between;
-}
-.guild-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .invite-btn {
   background: var(--accent);
   color: #fff;
@@ -352,12 +284,29 @@ body {
 }
 
 .sidebar {
-  width: 240px;
+  width: 256px;
   flex-shrink: 0;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  min-height: 0;
+}
+
+/* Single intentional scroll region for all navigation (home, servers,
+   channels / DMs). Brand stays pinned at top, profile footer at bottom. */
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+/* channels / DM lists no longer scroll on their own — the sidebar-scroll
+   owns the single scroll region. */
+.sidebar-scroll .channels {
+  flex: 0 0 auto;
+  overflow: visible;
 }
 
 .brand {
@@ -1863,9 +1812,18 @@ button.danger {
   box-shadow: 0 0 0 3px var(--accent), 0 0 16px var(--accent);
 }
 
+@media (max-width: 900px) {
+  .sidebar {
+    width: 220px;
+  }
+}
 @media (max-width: 640px) {
   .sidebar {
-    width: 180px;
+    width: 200px;
+  }
+  .nav-dest,
+  .nav-add {
+    font-size: 13.5px;
   }
 }
 
@@ -1874,40 +1832,120 @@ button.danger {
 /* richer presence & profile. Overrides earlier rules by order.  */
 /* ============================================================= */
 
-/* server rail — integrated & warm instead of a hard black bar */
-.rail {
-  background: var(--bg-sidebar);
-  border-right: 1px solid var(--border);
+/* consolidated navigation — Home + named servers in one cohesive sidebar
+   (replaces the separate Discord-style icon rail) */
+.nav-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px 6px;
 }
-.rail-btn {
-  border-radius: 14px;
+.nav-dest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-dest:hover {
   background: var(--raise);
-  transition: border-radius 0.15s, background 0.15s, color 0.15s;
+  color: var(--text);
 }
-.rail-btn:hover {
-  border-radius: 14px;
+.nav-dest.active {
   background: var(--accent-soft);
-  color: var(--accent-2);
+  color: #e3dbff;
 }
-.rail-btn.active {
-  background: var(--accent-soft);
-  color: var(--accent-2);
+.nav-ico {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--raise);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  transition: background 0.15s, color 0.15s;
 }
-.rail-btn.home {
+.server-ico {
+  color: var(--text);
+}
+.nav-dest:hover .nav-ico {
+  color: var(--text);
+}
+.nav-dest.active .nav-ico {
   background: linear-gradient(140deg, var(--accent), var(--accent-2));
   color: #fff;
 }
-.rail-btn.home .brand-dot {
-  background: #fff;
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.rail-btn.home.active,
-.rail-btn.home:hover {
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  color: #fff;
+.nav-section-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  padding: 12px 10px 4px;
 }
-.rail-btn.add:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+.nav-hint {
+  padding: 2px 10px 6px;
+}
+.nav-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-add:hover {
+  background: var(--raise);
+  color: var(--accent-2);
+}
+.sidebar-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 6px 12px 2px;
+  flex-shrink: 0;
+}
+.context-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 4px 14px;
+}
+.context-title {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* sidebar brand + channel selection */

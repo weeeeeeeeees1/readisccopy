@@ -225,6 +225,12 @@ const ICON_PATHS: Record<string, ReactNode> = {
       <path d="M19 12l-7 7-7-7" />
     </>
   ),
+  home: (
+    <>
+      <path d="M3 9.5 12 3l9 6.5" />
+      <path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10" />
+    </>
+  ),
 };
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
@@ -1303,140 +1309,149 @@ export default function ChatApp({
 
   return (
     <div className="app">
-      <nav className="rail" aria-label="Servers and home">
-        <button
-          className={`rail-btn home${view.type === "friends" || view.type === "dm" ? " active" : ""}`}
-          title="Home (friends & DMs)"
-          aria-label="Home — friends and direct messages"
-          aria-current={
-            view.type === "friends" || view.type === "dm" ? "page" : undefined
-          }
-          onClick={() => setView({ type: "friends" })}
-        >
-          <span className="brand-dot" />
-        </button>
-        <div className="rail-sep" role="separator" />
-        {guilds.map((g) => (
-          <button
-            key={g.id}
-            className={`rail-btn${activeGid === g.id ? " active" : ""}`}
-            title={g.name}
-            aria-label={`${g.name} server`}
-            aria-current={activeGid === g.id ? "page" : undefined}
-            onClick={() =>
-              setView({ type: "channel", gid: g.id, id: "general" })
-            }
-          >
-            {g.name.slice(0, 2).toUpperCase()}
-          </button>
-        ))}
-        <button
-          className="rail-btn add"
-          title="Create a server"
-          aria-label="Create a server"
-          onClick={() => openDialog("create")}
-        >
-          <Icon name="plus" />
-        </button>
-        <button
-          className="rail-btn add"
-          title="Join with an invite"
-          aria-label="Join a server with an invite"
-          onClick={() => openDialog("join")}
-        >
-          <Icon name="login" />
-        </button>
-      </nav>
-
       <aside className="sidebar">
-        {activeGid ? (
-          <>
-            <div className="brand guild-brand">
-              <span className="guild-name">{activeGuild?.name ?? "Server"}</span>
-              <div className="guild-actions">
-                <button
-                  className="leave-btn"
-                  onClick={() => setShowMembers((v) => !v)}
-                  title="Toggle member list"
-                >
-                  <Icon name="users" size={16} />
-                </button>
-                <button className="invite-btn" onClick={makeInvite}>
-                  Invite
-                </button>
-                <button
-                  className="leave-btn"
-                  onClick={leaveServer}
-                  title="Leave server"
-                >
-                  <Icon name="logout" size={16} />
-                </button>
+        <div className="brand">
+          <span className="brand-dot" />
+          Relay
+        </div>
+
+        <div className="sidebar-scroll">
+          {/* Consolidated navigation: Home + named servers in one place,
+              replacing the separate Discord-style icon rail. */}
+          <nav className="nav-switch" aria-label="Destinations">
+            <button
+              className={`nav-dest${view.type === "friends" || view.type === "dm" ? " active" : ""}`}
+              aria-current={
+                view.type === "friends" || view.type === "dm"
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => setView({ type: "friends" })}
+            >
+              <span className="nav-ico">
+                <Icon name="home" size={17} />
+              </span>
+              <span className="nav-label">Home</span>
+              {friends.incoming.length > 0 && (
+                <span className="badge">{friends.incoming.length}</span>
+              )}
+            </button>
+
+            <div className="nav-section-label">Servers</div>
+            {guilds.length === 0 && (
+              <div className="hint nav-hint">
+                No servers yet — create or join one.
               </div>
-            </div>
-            <nav className="channels">
-              <div className="channels-label">
-                Text Channels
-                {isOwner && (
+            )}
+            {guilds.map((g) => (
+              <button
+                key={g.id}
+                className={`nav-dest${activeGid === g.id ? " active" : ""}`}
+                aria-current={activeGid === g.id ? "page" : undefined}
+                title={g.name}
+                onClick={() =>
+                  setView({ type: "channel", gid: g.id, id: "general" })
+                }
+              >
+                <span className="nav-ico server-ico">
+                  {g.name.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="nav-label">{g.name}</span>
+              </button>
+            ))}
+            <button
+              className="nav-add"
+              onClick={() => openDialog("create")}
+            >
+              <Icon name="plus" size={15} /> Create a server
+            </button>
+            <button className="nav-add" onClick={() => openDialog("join")}>
+              <Icon name="login" size={15} /> Join a server
+            </button>
+          </nav>
+
+          <div className="sidebar-sep" role="separator" />
+
+          {/* Contextual pane: a server's channels, or your DMs. */}
+          {activeGid ? (
+            <>
+              <div className="context-head">
+                <span className="context-title" title={activeGuild?.name}>
+                  {activeGuild?.name ?? "Server"}
+                </span>
+                <div className="guild-actions">
                   <button
-                    className="mini-add"
-                    title="Add channel"
-                    onClick={() => openDialog("addChannel")}
+                    className="leave-btn"
+                    onClick={() => setShowMembers((v) => !v)}
+                    title="Toggle member list"
+                    aria-label="Toggle member list"
                   >
-                    <Icon name="plus" size={15} />
+                    <Icon name="users" size={16} />
                   </button>
-                )}
+                  <button className="invite-btn" onClick={makeInvite}>
+                    Invite
+                  </button>
+                  <button
+                    className="leave-btn"
+                    onClick={leaveServer}
+                    title="Leave server"
+                    aria-label="Leave server"
+                  >
+                    <Icon name="logout" size={16} />
+                  </button>
+                </div>
               </div>
-              {channels.map((c) => (
-                <div className="channel-row" key={c}>
-                  <button
-                    className={`channel${view.type === "channel" && view.id === c ? " active" : ""}`}
-                    onClick={() =>
-                      setView({ type: "channel", gid: activeGid, id: c })
-                    }
-                  >
-                    <span className="hash">#</span>
-                    {c}
-                  </button>
-                  {isOwner && c !== "general" && (
+              <nav className="channels" aria-label="Channels">
+                <div className="channels-label">
+                  Text Channels
+                  {isOwner && (
                     <button
-                      className="chan-del"
-                      title={`Delete #${c}`}
-                      onClick={() => deleteChannel(c)}
+                      className="mini-add"
+                      title="Add channel"
+                      aria-label="Add channel"
+                      onClick={() => openDialog("addChannel")}
                     >
-                      <Icon name="x" size={14} />
+                      <Icon name="plus" size={15} />
                     </button>
                   )}
                 </div>
-              ))}
-              <div className="channels-label">Voice</div>
-              <button
-                className={`channel${view.type === "voice" ? " active" : ""}`}
-                onClick={() => setView({ type: "voice", gid: activeGid })}
-              >
-                <Icon name="volume" size={15} /> lounge
-                {view.type === "voice" && participants.length > 0 && (
-                  <span className="count">{participants.length}</span>
-                )}
-              </button>
-            </nav>
-            {meFooter}
-          </>
-        ) : (
-          <>
-            <div className="brand">
-              <span className="brand-dot" />
-              Relay
-            </div>
-            <nav className="channels">
-              <button
-                className={`channel wide${view.type === "friends" ? " active" : ""}`}
-                onClick={() => setView({ type: "friends" })}
-              >
-                <Icon name="users" size={16} /> Friends
-                {friends.incoming.length > 0 && (
-                  <span className="badge">{friends.incoming.length}</span>
-                )}
-              </button>
+                {channels.map((c) => (
+                  <div className="channel-row" key={c}>
+                    <button
+                      className={`channel${view.type === "channel" && view.id === c ? " active" : ""}`}
+                      onClick={() =>
+                        setView({ type: "channel", gid: activeGid, id: c })
+                      }
+                    >
+                      <span className="hash">#</span>
+                      {c}
+                    </button>
+                    {isOwner && c !== "general" && (
+                      <button
+                        className="chan-del"
+                        title={`Delete #${c}`}
+                        aria-label={`Delete channel ${c}`}
+                        onClick={() => deleteChannel(c)}
+                      >
+                        <Icon name="x" size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div className="channels-label">Voice</div>
+                <button
+                  className={`channel${view.type === "voice" ? " active" : ""}`}
+                  onClick={() => setView({ type: "voice", gid: activeGid })}
+                >
+                  <Icon name="volume" size={15} /> lounge
+                  {view.type === "voice" && participants.length > 0 && (
+                    <span className="count">{participants.length}</span>
+                  )}
+                </button>
+              </nav>
+            </>
+          ) : (
+            <nav className="channels" aria-label="Direct messages">
               <div className="channels-label">Direct Messages</div>
               {friends.friends.length === 0 && (
                 <div className="hint">Add friends to DM them.</div>
@@ -1453,9 +1468,10 @@ export default function ChatApp({
                 </button>
               ))}
             </nav>
-            {meFooter}
-          </>
-        )}
+          )}
+        </div>
+
+        {meFooter}
       </aside>
 
       <main className="main">
