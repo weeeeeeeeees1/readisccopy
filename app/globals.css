@@ -2175,40 +2175,6 @@ button.danger {
   flex-shrink: 0;
 }
 
-.add-card {
-  margin-top: 22px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 16px;
-}
-.add-card-label {
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.add-inline {
-  display: flex;
-  gap: 10px;
-}
-.add-inline input {
-  flex: 1;
-  height: 38px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--text);
-  padding: 0 13px;
-  font-size: 14px;
-}
-.add-inline input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.add-inline input::placeholder {
-  color: var(--faint);
-}
-
 .home-empty {
   display: flex;
   flex-direction: column;
@@ -2304,6 +2270,11 @@ button.danger {
   margin-top: 10px;
   font-size: 13px;
   color: #f0686b;
+}
+.create-ok {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--online);
 }
 .create-foot {
   display: flex;
