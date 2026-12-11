@@ -20,24 +20,48 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
-  const me = await serverIdentity(req.nextUrl.searchParams.get("me"));
-  const gid = clean(req.nextUrl.searchParams.get("gid"), 16);
-  if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  try {
+    const me = await serverIdentity(req.nextUrl.searchParams.get("me"));
+    const gid = clean(req.nextUrl.searchParams.get("gid"), 16);
+    if (!me)
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  if (gid) {
-    const [guild, channels, member, members] = await Promise.all([
-      getGuild(gid),
-      getGuildChannels(gid),
-      isGuildMember(gid, me),
-      getGuildMembers(gid),
-    ]);
-    return NextResponse.json({ guild, channels, member, members });
+    if (gid) {
+      const [guild, channels, member, members] = await Promise.all([
+        getGuild(gid),
+        getGuildChannels(gid),
+        isGuildMember(gid, me),
+        getGuildMembers(gid),
+      ]);
+      return NextResponse.json({ guild, channels, member, members });
+    }
+    const guilds = await listUserGuilds(me);
+    return NextResponse.json({ guilds });
+  } catch (e) {
+    console.error("[guilds][GET] failed:", e);
+    return NextResponse.json(
+      { error: "Couldn't load servers right now. Please try again." },
+      { status: 500 }
+    );
   }
-  const guilds = await listUserGuilds(me);
-  return NextResponse.json({ guilds });
 }
 
 export async function POST(req: NextRequest) {
+  try {
+    return await handlePost(req);
+  } catch (e) {
+    // Surface the real cause in server logs (Vercel) while returning a clear,
+    // JSON error to the client instead of an opaque 500 with no body.
+    console.error("[guilds][POST] failed:", e);
+    const detail = e instanceof Error ? e.message : "unexpected server error";
+    return NextResponse.json(
+      { error: `Server error: ${detail}` },
+      { status: 500 }
+    );
+  }
+}
+
+async function handlePost(req: NextRequest) {
   let body: unknown;
   try {
     body = await req.json();

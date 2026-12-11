@@ -324,6 +324,8 @@ export default function ChatApp({
 
   const [addInput, setAddInput] = useState("");
   const [addMsg, setAddMsg] = useState("");
+  const [adding, setAdding] = useState(false); // request in flight
+  const [addOk, setAddOk] = useState(false); // last result succeeded
 
   const [inVoice, setInVoice] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -971,16 +973,24 @@ export default function ChatApp({
 
   async function addFriend(e: React.FormEvent) {
     e.preventDefault();
+    if (adding) return; // prevent duplicate submissions
     const target = addInput.trim().slice(0, 32);
     setAddMsg("");
-    if (!target) return;
+    setAddOk(false);
+    if (!target) {
+      setAddMsg("Enter a username to send a request.");
+      return;
+    }
     if (target === identity) {
       setAddMsg("You can't add yourself.");
       return;
     }
+    setAdding(true);
     const result = await friendAction("request", target);
+    setAdding(false);
     if (!result.ok) return; // keep the typed handle; error already shown
     // A reciprocal request establishes a friendship immediately.
+    setAddOk(true);
     if (result.friends?.friends.includes(target)) {
       setAddMsg(`You're now friends with ${target}.`);
     } else {
@@ -1293,20 +1303,26 @@ export default function ChatApp({
 
   return (
     <div className="app">
-      <div className="rail">
+      <nav className="rail" aria-label="Servers and home">
         <button
           className={`rail-btn home${view.type === "friends" || view.type === "dm" ? " active" : ""}`}
           title="Home (friends & DMs)"
+          aria-label="Home — friends and direct messages"
+          aria-current={
+            view.type === "friends" || view.type === "dm" ? "page" : undefined
+          }
           onClick={() => setView({ type: "friends" })}
         >
           <span className="brand-dot" />
         </button>
-        <div className="rail-sep" />
+        <div className="rail-sep" role="separator" />
         {guilds.map((g) => (
           <button
             key={g.id}
             className={`rail-btn${activeGid === g.id ? " active" : ""}`}
             title={g.name}
+            aria-label={`${g.name} server`}
+            aria-current={activeGid === g.id ? "page" : undefined}
             onClick={() =>
               setView({ type: "channel", gid: g.id, id: "general" })
             }
@@ -1317,6 +1333,7 @@ export default function ChatApp({
         <button
           className="rail-btn add"
           title="Create a server"
+          aria-label="Create a server"
           onClick={() => openDialog("create")}
         >
           <Icon name="plus" />
@@ -1324,11 +1341,12 @@ export default function ChatApp({
         <button
           className="rail-btn add"
           title="Join with an invite"
+          aria-label="Join a server with an invite"
           onClick={() => openDialog("join")}
         >
           <Icon name="login" />
         </button>
-      </div>
+      </nav>
 
       <aside className="sidebar">
         {activeGid ? (
@@ -1470,6 +1488,12 @@ export default function ChatApp({
             setAddInput={setAddInput}
             addFriend={addFriend}
             addMsg={addMsg}
+            adding={adding}
+            addOk={addOk}
+            resetAddFeedback={() => {
+              setAddMsg("");
+              setAddOk(false);
+            }}
             friendAction={friendAction}
             openDM={(f) => setView({ type: "dm", id: f })}
             onNewMessage={() => setRecipientPick(true)}
@@ -2366,6 +2390,9 @@ function FriendsPanel(props: {
   setAddInput: (v: string) => void;
   addFriend: (e: React.FormEvent) => void;
   addMsg: string;
+  adding: boolean;
+  addOk: boolean;
+  resetAddFeedback: () => void;
   friendAction: (action: string, target: string) => void;
   openDM: (f: string) => void;
   onNewMessage: () => void;
@@ -2373,7 +2400,9 @@ function FriendsPanel(props: {
   const { identity, friends, isOnline, avatars, activities, openProfile } =
     props;
   const [tab, setTab] = useState<"online" | "all" | "pending">("online");
+  const [addOpen, setAddOpen] = useState(false);
   const addRef = useRef<HTMLInputElement>(null);
+  const addTriggerRef = useRef<HTMLElement | null>(null);
 
   const online = friends.friends.filter((u) => isOnline(u));
   const offline = friends.friends.filter((u) => !isOnline(u));
@@ -2415,10 +2444,31 @@ function FriendsPanel(props: {
     </div>
   );
 
-  const focusAdd = () => {
-    setTab("all");
+  // One consolidated Add-friend flow: a single Relay-styled dialog, opened from
+  // whichever primary action is visible in the current state. Replaces the old
+  // trio (header pill + empty-state button + always-visible bottom form).
+  const openAdd = (e: React.MouseEvent) => {
+    addTriggerRef.current = e.currentTarget as HTMLElement;
+    props.resetAddFeedback();
+    setAddOpen(true);
     requestAnimationFrame(() => addRef.current?.focus());
   };
+  const closeAdd = () => {
+    setAddOpen(false);
+    props.resetAddFeedback();
+    // restore focus to the control that opened the dialog
+    requestAnimationFrame(() => addTriggerRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!addOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeAdd();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addOpen]);
 
   return (
     <div className="home-screen">
@@ -2430,7 +2480,7 @@ function FriendsPanel(props: {
             : "Nobody's online right now — add a friend to get started."}
         </div>
         <div className="quick">
-          <button className="qpill" onClick={focusAdd}>
+          <button className="qpill" onClick={openAdd}>
             <span className="qic">
               <Icon name="users" size={18} />
             </span>
@@ -2562,7 +2612,7 @@ function FriendsPanel(props: {
               Add friends by their Relay username to see who&apos;s around and
               start conversations.
             </p>
-            <button className="btnp primary big" onClick={focusAdd}>
+            <button className="btnp primary big" onClick={openAdd}>
               + Add your first friend
             </button>
           </div>
@@ -2593,23 +2643,75 @@ function FriendsPanel(props: {
           </div>
         )}
 
-        <div className="add-card">
-          <div className="add-card-label">Add a friend</div>
-          <form className="add-inline" onSubmit={props.addFriend}>
-            <input
-              ref={addRef}
-              value={props.addInput}
-              placeholder="Enter a username…"
-              maxLength={32}
-              onChange={(e) => props.setAddInput(e.target.value)}
-            />
-            <button type="submit" className="btnp primary">
-              Send request
-            </button>
-          </form>
-          {props.addMsg && <div className="add-msg">{props.addMsg}</div>}
-        </div>
       </div>
+
+      {addOpen && (
+        <div className="modal-backdrop" onClick={closeAdd}>
+          <div
+            className="create-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add a friend"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button className="modal-close" onClick={closeAdd} aria-label="Close">
+              <Icon name="x" size={14} />
+            </button>
+            <div className="create-head">
+              <h3>Add a friend</h3>
+              <p>Send a friend request by their Relay username.</p>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                props.addFriend(e);
+              }}
+            >
+              <label className="create-label" htmlFor="add-friend-input">
+                Username
+              </label>
+              <input
+                id="add-friend-input"
+                ref={addRef}
+                className="create-input"
+                value={props.addInput}
+                placeholder="Enter a username…"
+                maxLength={32}
+                autoComplete="off"
+                disabled={props.adding}
+                onChange={(e) => {
+                  props.setAddInput(e.target.value);
+                  if (props.addMsg) props.resetAddFeedback();
+                }}
+              />
+              {props.addMsg &&
+                (props.addOk ? (
+                  <div className="create-ok">{props.addMsg}</div>
+                ) : (
+                  <div className="create-error">{props.addMsg}</div>
+                ))}
+              <div className="create-foot">
+                <button type="button" className="btnp" onClick={closeAdd}>
+                  {props.addOk ? "Done" : "Cancel"}
+                </button>
+                <button
+                  type="submit"
+                  className="btnp primary"
+                  disabled={props.adding || !props.addInput.trim()}
+                >
+                  {props.adding ? (
+                    <>
+                      <span className="spinner" /> Sending…
+                    </>
+                  ) : (
+                    "Send request"
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

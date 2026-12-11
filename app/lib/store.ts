@@ -28,7 +28,15 @@ function makeRedis(): Redis | null {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
   const token =
     process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-  if (url && token) return new Redis({ url, token });
+  if (url && token) {
+    // Auto-pipelining batches the commands we fire together (e.g. the burst of
+    // writes in createGuild via Promise.all) into a single REST round-trip,
+    // instead of many concurrent HTTP requests. That is both faster and far
+    // less likely to hit Upstash per-connection / rate limits — a burst of
+    // concurrent writes was the most likely cause of intermittent 500s on
+    // actions like server creation.
+    return new Redis({ url, token, enableAutoPipelining: true });
+  }
   return null;
 }
 
@@ -72,6 +80,7 @@ interface KV {
   zAbove(key: string, minScore: number): Promise<string[]>;
   zPruneBelow(key: string, maxScore: number): Promise<void>;
   hset(key: string, field: string, value: string): Promise<void>;
+  hsetAll(key: string, fields: Record<string, string>): Promise<void>;
   hgetall(key: string): Promise<Record<string, string>>;
   replaceList(key: string, items: unknown[]): Promise<void>;
 }
@@ -112,6 +121,9 @@ const redisKV: KV = {
   },
   async hset(key, field, value) {
     await redis!.hset(key, { [field]: value });
+  },
+  async hsetAll(key, fields) {
+    await redis!.hset(key, fields);
   },
   async hgetall(key) {
     return ((await redis!.hgetall(key)) as Record<string, string>) ?? {};
@@ -180,6 +192,9 @@ const memKV: KV = {
   },
   async hset(key, field, value) {
     (mem.hashes[key] ?? (mem.hashes[key] = {}))[field] = value;
+  },
+  async hsetAll(key, fields) {
+    Object.assign(mem.hashes[key] ?? (mem.hashes[key] = {}), fields);
   },
   async hgetall(key) {
     return mem.hashes[key] ?? {};
@@ -548,8 +563,7 @@ function randomId(len: number): string {
 export async function createGuild(owner: string, name: string): Promise<Guild> {
   const id = randomId(8);
   await Promise.all([
-    kv.hset(K.guild(id), "name", name),
-    kv.hset(K.guild(id), "owner", owner),
+    kv.hsetAll(K.guild(id), { name, owner }),
     kv.sadd(K.guildMembers(id), owner),
     kv.sadd(K.guildChannels(id), "general"),
     kv.sadd(K.userGuilds(owner), id),
