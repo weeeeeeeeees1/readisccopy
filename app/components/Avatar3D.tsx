@@ -35,6 +35,47 @@ function Hair({ style, color }: { style: AvatarConfig["hair"]; color: string }) 
           {mat}
         </mesh>
       );
+    case "buzz":
+      return (
+        <mesh position={[0, 0.03, 0]}>
+          <sphereGeometry args={[0.39, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.48]} />
+          {mat}
+        </mesh>
+      );
+    case "ponytail":
+      return (
+        <group>
+          <mesh position={[0, 0.06, 0]}>
+            <sphereGeometry args={[0.41, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+            {mat}
+          </mesh>
+          <mesh position={[0, -0.08, -0.34]} rotation={[0.35, 0, 0]}>
+            <capsuleGeometry args={[0.07, 0.34, 6, 12]} />
+            {mat}
+          </mesh>
+        </group>
+      );
+    case "spiky":
+      return (
+        <group>
+          <mesh position={[0, 0.03, 0]}>
+            <sphereGeometry args={[0.39, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
+            {mat}
+          </mesh>
+          {[
+            [0, 0.42, 0, 0, 0, 0],
+            [0.2, 0.36, 0.1, 0, 0, 0.5],
+            [-0.2, 0.36, 0.1, 0, 0, -0.5],
+            [0.12, 0.38, -0.2, 0.4, 0, 0.2],
+            [-0.12, 0.38, -0.2, 0.4, 0, -0.2],
+          ].map(([x, y, z, rx, ry, rz], i) => (
+            <mesh key={i} position={[x, y, z]} rotation={[rx, ry, rz]}>
+              <coneGeometry args={[0.08, 0.2, 8]} />
+              {mat}
+            </mesh>
+          ))}
+        </group>
+      );
     case "long":
       return (
         <group>
@@ -129,6 +170,62 @@ function Accessory({
               <meshStandardMaterial color={eyeColor} />
             </mesh>
           ))}
+        </group>
+      );
+    case "earrings":
+      return (
+        <group>
+          {[-0.37, 0.37].map((x) => (
+            <mesh key={x} position={[x, -0.08, 0.02]}>
+              <sphereGeometry args={[0.04, 12, 12]} />
+              <meshStandardMaterial color="#d9a441" metalness={0.6} roughness={0.3} />
+            </mesh>
+          ))}
+        </group>
+      );
+  }
+}
+
+function FacialHair({
+  kind,
+  color,
+}: {
+  kind: AvatarConfig["facialHair"];
+  color: string;
+}) {
+  const mat = <meshStandardMaterial color={color} roughness={0.85} />;
+  switch (kind) {
+    case "none":
+      return null;
+    case "stubble":
+      return (
+        <mesh position={[0, -0.17, 0.12]} scale={[1, 0.7, 0.85]}>
+          <sphereGeometry
+            args={[0.32, 20, 20, 0, Math.PI * 2, Math.PI * 0.58, Math.PI * 0.42]}
+          />
+          <meshStandardMaterial color={color} roughness={0.9} transparent opacity={0.45} />
+        </mesh>
+      );
+    case "mustache":
+      return (
+        <mesh position={[0, -0.075, 0.34]}>
+          <boxGeometry args={[0.15, 0.03, 0.03]} />
+          {mat}
+        </mesh>
+      );
+    case "beard":
+      return (
+        <group>
+          <mesh position={[0, -0.2, 0.14]} scale={[1, 1, 0.7]}>
+            <sphereGeometry
+              args={[0.3, 20, 20, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]}
+            />
+            {mat}
+          </mesh>
+          <mesh position={[0, -0.075, 0.34]}>
+            <boxGeometry args={[0.15, 0.03, 0.03]} />
+            {mat}
+          </mesh>
         </group>
       );
   }
@@ -244,12 +341,24 @@ function AvatarModel({
           </group>
         ))}
 
-        {/* mouth — opens while speaking */}
-        <mesh ref={mouth} position={[0, -0.14, 0.34]}>
-          <boxGeometry args={[0.16, 0.025, 0.02]} />
-          <meshStandardMaterial color="#7a3b3b" roughness={0.5} />
-        </mesh>
+        {/* mouth — shaped by expression, opens while speaking */}
+        {config.expression === "neutral" ? (
+          <mesh ref={mouth} position={[0, -0.14, 0.34]}>
+            <boxGeometry args={[0.16, 0.025, 0.02]} />
+            <meshStandardMaterial color="#7a3b3b" roughness={0.5} />
+          </mesh>
+        ) : (
+          <mesh
+            ref={mouth}
+            position={[0, -0.15, 0.33]}
+            rotation={[0, 0, config.expression === "smile" ? Math.PI : 0]}
+          >
+            <torusGeometry args={[0.08, 0.02, 10, 20, Math.PI]} />
+            <meshStandardMaterial color="#7a3b3b" roughness={0.5} />
+          </mesh>
+        )}
 
+        <FacialHair kind={config.facialHair} color={config.hairColor} />
         <Hair style={config.hair} color={config.hairColor} />
         <Accessory kind={config.accessory} eyeColor={config.eyes} />
       </group>

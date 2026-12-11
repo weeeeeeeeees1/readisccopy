@@ -5,7 +5,9 @@ import Avatar3D from "./Avatar3D";
 import {
   ACCESSORIES,
   DEFAULT_AVATAR,
+  EXPRESSIONS,
   EYE_COLORS,
+  FACIAL_HAIR,
   HAIR_COLORS,
   HAIR_STYLES,
   OUTFIT_COLORS,
@@ -127,6 +129,20 @@ export default function AvatarEditor({ me, initial, onClose, onSaved }: Props) {
               onChange={(c) => set("hairColor", c)}
             />
 
+            <label>Facial hair</label>
+            <div className="chip-row">
+              {FACIAL_HAIR.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={`chip${config.facialHair === f ? " on" : ""}`}
+                  onClick={() => set("facialHair", f)}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+
             <label>Eyes</label>
             <Swatches colors={EYE_COLORS} value={config.eyes} onChange={(c) => set("eyes", c)} />
 
@@ -147,6 +163,20 @@ export default function AvatarEditor({ me, initial, onClose, onSaved }: Props) {
                   onClick={() => set("accessory", a)}
                 >
                   {a}
+                </button>
+              ))}
+            </div>
+
+            <label>Expression</label>
+            <div className="chip-row">
+              {EXPRESSIONS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className={`chip${config.expression === e ? " on" : ""}`}
+                  onClick={() => set("expression", e)}
+                >
+                  {e}
                 </button>
               ))}
             </div>

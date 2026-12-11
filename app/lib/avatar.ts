@@ -5,23 +5,40 @@
 export const HAIR_STYLES = [
   "none",
   "short",
+  "buzz",
   "long",
+  "ponytail",
+  "spiky",
   "mohawk",
   "afro",
   "bun",
 ] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
 
-export const ACCESSORIES = ["none", "glasses", "hat", "headphones"] as const;
+export const FACIAL_HAIR = ["none", "stubble", "mustache", "beard"] as const;
+export type FacialHair = (typeof FACIAL_HAIR)[number];
+
+export const EXPRESSIONS = ["neutral", "smile", "frown"] as const;
+export type Expression = (typeof EXPRESSIONS)[number];
+
+export const ACCESSORIES = [
+  "none",
+  "glasses",
+  "hat",
+  "headphones",
+  "earrings",
+] as const;
 export type Accessory = (typeof ACCESSORIES)[number];
 
 export type AvatarConfig = {
   skin: string;
   hair: HairStyle;
   hairColor: string;
+  facialHair: FacialHair;
   eyes: string;
   outfit: string;
   accessory: Accessory;
+  expression: Expression;
 };
 
 // Palette presets for the editor swatches.
@@ -41,9 +58,11 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   skin: "#f1c27d",
   hair: "short",
   hairColor: "#2c1b10",
+  facialHair: "none",
   eyes: "#4a3728",
   outfit: "#5b7cfa",
   accessory: "none",
+  expression: "neutral",
 };
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -81,9 +100,11 @@ export function sanitizeConfig(input: unknown): AvatarConfig | null {
     skin: color(c.skin, DEFAULT_AVATAR.skin),
     hair: oneOf(c.hair, HAIR_STYLES, DEFAULT_AVATAR.hair),
     hairColor: color(c.hairColor, DEFAULT_AVATAR.hairColor),
+    facialHair: oneOf(c.facialHair, FACIAL_HAIR, DEFAULT_AVATAR.facialHair),
     eyes: color(c.eyes, DEFAULT_AVATAR.eyes),
     outfit: color(c.outfit, DEFAULT_AVATAR.outfit),
     accessory: oneOf(c.accessory, ACCESSORIES, DEFAULT_AVATAR.accessory),
+    expression: oneOf(c.expression, EXPRESSIONS, DEFAULT_AVATAR.expression),
   };
 }
 
@@ -96,8 +117,10 @@ export function randomConfig(): AvatarConfig {
     skin: pick(SKIN_TONES),
     hair: pick(HAIR_STYLES),
     hairColor: pick(HAIR_COLORS),
+    facialHair: pick(FACIAL_HAIR),
     eyes: pick(EYE_COLORS),
     outfit: pick(OUTFIT_COLORS),
     accessory: pick(ACCESSORIES),
+    expression: pick(EXPRESSIONS),
   };
 }
