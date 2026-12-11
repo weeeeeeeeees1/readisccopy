@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Relay — Redesign Concepts</title>
+<style>
+  :root{
+    --bg:#121216;--panel:#1a1a20;--raise:#22222a;--border:#272731;
+    --text:#ececf0;--muted:#8d8d98;--faint:#5f5f69;--accent:#7c5cff;--accent-2:#b98bff;--accent-soft:rgba(124,92,255,.15);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;line-height:1.5}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 28px 64px}
+  header{display:flex;align-items:center;gap:13px;margin-bottom:6px}
+  .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;font-weight:800;color:#fff;font-size:17px}
+  h1{font-size:23px;font-weight:750;letter-spacing:-.02em}
+  .lead{color:var(--muted);max-width:720px;margin:10px 0 6px;font-size:15px}
+  .note{font-size:12.5px;color:var(--faint);background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:9px 13px;display:inline-block;margin-top:14px}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+  .framebox{position:relative;height:300px;background:#0e0e12;border-bottom:1px solid var(--border);overflow:hidden}
+  .framebox iframe{position:absolute;top:0;left:0;width:1746px;height:864px;border:0;transform:scale(.3268);transform-origin:top left;pointer-events:none}
+  .framebox .veil{position:absolute;inset:0;cursor:pointer}
+  .framebox .open{position:absolute;right:12px;bottom:12px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:650;padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .15s}
+  .framebox:hover .open{opacity:1}
+  .cbody{padding:17px 18px 18px}
+  .ctitle{display:flex;align-items:baseline;gap:9px}
+  .ctitle b{font-size:16.5px;font-weight:700}
+  .ctitle .insp{font-size:12px;color:var(--accent-2)}
+  .cdesc{color:var(--muted);font-size:13.5px;margin-top:7px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .t{font-size:11px;color:var(--muted);background:var(--raise);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
+  .links{display:flex;gap:8px;margin-top:14px}
+  .btn{font-size:13px;font-weight:600;padding:8px 14px;border-radius:9px;border:1px solid var(--border);background:var(--raise);color:var(--text);cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:hover{border-color:var(--accent)}
+
+  h2{font-size:18px;font-weight:700;margin:42px 0 14px;letter-spacing:-.01em}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;font-size:13.5px}
+  th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{background:var(--raise);color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  td:first-child{font-weight:600}
+  tr:last-child td{border-bottom:0}
+  .score{font-weight:700}
+  .rec{margin-top:22px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:14px;padding:18px 20px}
+  .rec b{color:var(--accent-2)}
+  .foot{margin-top:30px;color:var(--faint);font-size:12.5px}
+  code{background:var(--raise);border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="mark">R</div><h1>Relay — Redesign Concepts</h1></header>
+  <p class="lead">Four genuinely different directions for making Relay feel like an original, premium messaging app — not a Discord clone. Each keeps Relay's dark identity and a restrained purple accent, but explores a different navigation system, composition, and personality.</p>
+  <div class="note">All previews are <b>live rendered prototypes</b> with mock data — hover a card and click <b>Open</b> to use it full-size (built for ~1746×864). Toggle the <b>Populated / Empty state</b> buttons at the bottom-right of each prototype.</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="framebox"><iframe src="relay-minimal/index.html" title="Relay Minimal"></iframe><a class="veil" href="relay-minimal/index.html" target="_blank"></a><span class="open">Open full-size ↗</span></div>
+      <div class="cbody">
+        <div class="ctitle"><b>A · Relay Minimal</b><span class="insp">Linear</span></div>
+        <div class="cdesc">One intelligent sidebar replaces the Discord server rail. Compact, precise, type-led. Segmented Online/All/Pending control, dense friend rows, a compact profile button that opens an account popover.</div>
+        <div class="tags"><span class="t">Single sidebar</span><span class="t">Dense</span><span class="t">Subtle borders</span><span class="t">Keyboard-friendly</span></div>
+        <div class="links"><a class="btn primary" href="relay-minimal/index.html" target="_blank">Open prototype</a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="framebox"><iframe src="relay-social/index.html" title="Relay Social"></iframe><a class="veil" href="relay-social/index.html" target="_blank"></a><span class="open">Open full-size ↗</span></div>
+      <div class="cbody">
+        <div class="ctitle"><b>B · Relay Social</b><span class="insp">Spotify</span></div>
+        <div class="cdesc">A welcoming home with a greeting, quick actions, rich presence, and recent-conversation preview cards. Warmer surfaces and softer corners — a place people hang out, without becoming a social feed.</div>
+        <div class="tags"><span class="t">Home screen</span><span class="t">Rich presence</span><span class="t">Preview cards</span><span class="t">Warm</span></div>
+        <div class="links"><a class="btn primary" href="relay-social/index.html" target="_blank">Open prototype</a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="framebox"><iframe src="relay-focus/index.html" title="Relay Focus"></iframe><a class="veil" href="relay-focus/index.html" target="_blank"></a><span class="open">Open full-size ↗</span></div>
+      <div class="cbody">
+        <div class="ctitle"><b>C · Relay Focus</b><span class="insp">Arc Browser</span></div>
+        <div class="cdesc">A collapsible slim rail and an inset content canvas. Maximum room for conversations, minimal persistent chrome, a command bar (⌘K) and keyboard-first flow. Click the logo or ☰ to collapse the rail.</div>
+        <div class="tags"><span class="t">Collapsible rail</span><span class="t">Command bar</span><span class="t">Inset canvas</span><span class="t">Focused</span></div>
+        <div class="links"><a class="btn primary" href="relay-focus/index.html" target="_blank">Open prototype</a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="framebox"><iframe src="relay-signature/index.html" title="Relay Signature"></iframe><a class="veil" href="relay-signature/index.html" target="_blank"></a><span class="open">Open full-size ↗</span></div>
+      <div class="cbody">
+        <div class="ctitle"><b>D · Relay Signature</b><span class="insp">Original</span></div>
+        <div class="cdesc">A three-zone layout: a squircle icon dock, a contextual "lane" list, and a stage. Signature details — squircle avatars, an accent spine on active/hover items, rounded presence. Experimental but shippable.</div>
+        <div class="tags"><span class="t">Dock + lane + stage</span><span class="t">Squircle identity</span><span class="t">Accent spine</span><span class="t">Distinctive</span></div>
+        <div class="links"><a class="btn primary" href="relay-signature/index.html" target="_blank">Open prototype</a></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Side-by-side comparison</h2>
+  <table>
+    <tr><th>Category</th><th>A · Minimal</th><th>B · Social</th><th>C · Focus</th><th>D · Signature</th></tr>
+    <tr><td>Originality<br><span style="font-weight:400;color:var(--faint);font-size:12px">vs. Discord</span></td><td>Medium-high — single sidebar</td><td>High — home + cards</td><td>High — collapsible, inset</td><td class="score" style="color:var(--accent-2)">Highest — new pattern</td></tr>
+    <tr><td>Visual quality</td><td>Very high — crisp, calm</td><td>High — warm, rich</td><td>High — clean, roomy</td><td>High — distinctive</td></tr>
+    <tr><td>Usability</td><td class="score" style="color:var(--accent-2)">Highest — instantly familiar</td><td>High — discoverable</td><td>Medium-high — rewards keyboard</td><td>Medium-high — small learning curve</td></tr>
+    <tr><td>Personality</td><td>Medium — understated</td><td class="score" style="color:var(--accent-2)">Highest — human, alive</td><td>Medium — quiet</td><td>High — memorable</td></tr>
+    <tr><td>Implementation</td><td class="score" style="color:var(--accent-2)">Easiest — closest to current DOM</td><td>Medium — new home view</td><td>Medium — collapse logic + ⌘K</td><td>Harder — 3-zone restructure</td></tr>
+    <tr><td>Scalability<br><span style="font-weight:400;color:var(--faint);font-size:12px">future features</span></td><td>High</td><td>High</td><td class="score" style="color:var(--accent-2)">Highest — panels scale</td><td>High</td></tr>
+  </table>
+
+  <div class="rec">
+    <b>Recommendation.</b> For long-term usability and identity, the strongest pairing is <b>A · Minimal</b> as the structural base with the <b>personality of B · Social</b> layered into the Friends/Home views — i.e. Minimal's single-sidebar navigation (easy to build on today's codebase, instantly usable) plus Social's richer presence, greeting, and conversation previews. <b>D · Signature</b> is the boldest identity play and the best answer to "don't look like Discord," but it's the heaviest refactor. I'd avoid committing to C · Focus as the primary shell — collapsible-first navigation is elegant but can hide everyday actions.
+  </div>
+
+  <div class="foot">
+    Concepts only — the production app is untouched. To view locally: open <code>design-explorations/index.html</code> in a browser, or open any concept's <code>index.html</code> directly. See <code>comparison.md</code> for the written breakdown.
+  </div>
+</div>
+</body>
+</html>

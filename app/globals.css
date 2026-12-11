@@ -1,13 +1,23 @@
 :root {
-  --bg: #1a1b1e;
-  --bg-sidebar: #141517;
-  --bg-input: #26272b;
-  --bg-hover: #26272b;
-  --border: #2c2d31;
-  --text: #e8e8ea;
-  --text-muted: #9a9ba1;
-  --accent: #5b7cfa;
-  --accent-hover: #6d8bff;
+  /* Relay Social — warm charcoal + recognizable purple accent */
+  --bg: #15141a;
+  --bg-sidebar: #1b1a21;
+  --bg-input: #232230;
+  --bg-hover: #242331;
+  --border: #2b2a35;
+  --text: #efeef2;
+  --text-muted: #9b99a6;
+  --accent: #8a6bff;
+  --accent-hover: #9a7bff;
+  /* extended surfaces used by the Social redesign */
+  --raise: #242330;
+  --card: #1f1e27;
+  --faint: #6a6875;
+  --accent-2: #b98bff;
+  --accent-soft: rgba(138, 107, 255, 0.16);
+  --online: #3ddc97;
+  --idle: #f2c14e;
+  --dnd: #f0686b;
 }
 
 * {
@@ -699,8 +709,8 @@ body {
 
 /* ---- mentions ---- */
 .md-mention {
-  background: rgba(91, 124, 250, 0.18);
-  color: #a9bbff;
+  background: rgba(138, 107, 255, 0.2);
+  color: #c7b6ff;
   border-radius: 4px;
   padding: 0 3px;
   font-weight: 500;
@@ -731,7 +741,7 @@ body {
 }
 .reaction.mine {
   border-color: var(--accent);
-  background: rgba(91, 124, 250, 0.18);
+  background: rgba(138, 107, 255, 0.18);
 }
 .react-palette {
   position: absolute;
@@ -923,7 +933,7 @@ body {
   background:
     radial-gradient(
       1100px 600px at 18% -10%,
-      rgba(91, 124, 250, 0.28),
+      rgba(138, 107, 255, 0.26),
       transparent 60%
     ),
     radial-gradient(
@@ -946,7 +956,7 @@ body {
 .gate::before {
   width: 360px;
   height: 360px;
-  background: #5b7cfa;
+  background: #8a6bff;
   top: -120px;
   left: -70px;
   animation: gateFloatA 15s ease-in-out infinite;
@@ -1618,4 +1628,383 @@ button.danger {
   .sidebar {
     width: 180px;
   }
+}
+
+/* ============================================================= */
+/* Relay Social redesign — warm navigation, welcoming home,      */
+/* richer presence & profile. Overrides earlier rules by order.  */
+/* ============================================================= */
+
+/* server rail — integrated & warm instead of a hard black bar */
+.rail {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+.rail-btn {
+  border-radius: 14px;
+  background: var(--raise);
+  transition: border-radius 0.15s, background 0.15s, color 0.15s;
+}
+.rail-btn:hover {
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.rail-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.rail-btn.home {
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: #fff;
+}
+.rail-btn.home .brand-dot {
+  background: #fff;
+}
+.rail-btn.home.active,
+.rail-btn.home:hover {
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: #fff;
+}
+.rail-btn.add:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* sidebar brand + channel selection */
+.brand {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.channel {
+  border-radius: 9px;
+}
+.channel.active {
+  background: var(--accent-soft);
+  color: #d8ccff;
+}
+.channel.wide.active {
+  background: var(--accent-soft);
+  color: #d8ccff;
+}
+
+/* profile footer → compact profile card with avatar */
+.me-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.me-avatar {
+  position: relative;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  line-height: 0;
+  flex-shrink: 0;
+}
+.me-avatar .dot.on {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2.5px solid var(--bg-sidebar);
+}
+.me-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* shared pill button */
+.btnp {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--raise);
+  color: var(--text);
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.btnp:hover {
+  border-color: var(--accent);
+}
+.btnp.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btnp.primary:hover {
+  background: var(--accent-hover);
+}
+.btnp.big {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+/* welcoming home */
+.home {
+  height: 100%;
+  overflow: auto;
+}
+.home-hero {
+  padding: 28px 32px 8px;
+}
+.home-hello {
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.home-sub {
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-size: 14.5px;
+}
+.quick {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.qpill {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 14px;
+  cursor: pointer;
+  color: var(--text);
+  transition: border-color 0.15s, transform 0.15s;
+}
+.qpill:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.qic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.qt {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.qt b {
+  font-size: 13.5px;
+}
+.qt small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.home-body {
+  padding: 14px 32px 32px;
+}
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0 12px;
+}
+.home-head h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.home-seg {
+  display: flex;
+  gap: 4px;
+}
+.home-seg button {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  padding: 6px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.home-seg button:hover {
+  color: var(--text);
+}
+.home-seg button.on {
+  background: var(--accent-soft);
+  color: #d8ccff;
+}
+
+.fsection {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fsection-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 650;
+  margin: 14px 4px 6px;
+}
+.fcard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  transition: background 0.15s;
+}
+.fcard:hover {
+  background: var(--bg-sidebar);
+}
+.fcard-av {
+  position: relative;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.fcard-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2.5px solid var(--bg);
+}
+.fcard:hover .fcard-dot {
+  border-color: var(--bg-sidebar);
+}
+.fcard-dot.on {
+  background: var(--online);
+}
+.fcard-dot.idle {
+  background: var(--idle);
+}
+.fcard-dot.dnd {
+  background: var(--dnd);
+}
+.fcard-dot.off {
+  background: #555461;
+}
+.fcard-meta {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.fcard-meta b {
+  font-size: 14.5px;
+  font-weight: 600;
+  display: block;
+}
+.fcard-status {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+}
+.fcard-acts {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.add-card {
+  margin-top: 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+.add-card-label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.add-inline {
+  display: flex;
+  gap: 10px;
+}
+.add-inline input {
+  flex: 1;
+  height: 38px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 0 13px;
+  font-size: 14px;
+}
+.add-inline input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.add-inline input::placeholder {
+  color: var(--faint);
+}
+
+.home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 20px;
+  gap: 13px;
+  color: var(--text-muted);
+}
+.home-empty-ill {
+  width: 84px;
+  height: 84px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--accent-soft), transparent);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--accent-2);
+}
+.home-empty h4 {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+.home-empty p {
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.home-empty-mini {
+  color: var(--text-muted);
+  font-size: 13.5px;
+  padding: 18px 6px;
+}
+
+/* soften shared cards (voice panel etc.) to match */
+.card {
+  border-radius: 14px;
 }
