@@ -1048,7 +1048,14 @@ export default function ChatApp({
   const meFooter = (
     <div className="me">
       <div className="me-row">
-        <span className="dot on" />
+        <button
+          className="me-avatar"
+          onClick={() => setProfile(identity)}
+          title="View your profile"
+        >
+          <Avatar handle={identity} url={avatars[identity]} size={34} />
+          <span className="dot on" />
+        </button>
         <span className="me-name">{identity}</span>
         {accountControl ? (
           <span className="me-account">{accountControl}</span>
@@ -1970,103 +1977,246 @@ function FriendsPanel(props: {
   friendAction: (action: string, target: string) => void;
   openDM: (f: string) => void;
 }) {
-  const { friends, isOnline, avatars, activities, openProfile } = props;
+  const { identity, friends, isOnline, avatars, activities, openProfile } =
+    props;
+  const [tab, setTab] = useState<"online" | "all" | "pending">("online");
+  const addRef = useRef<HTMLInputElement>(null);
+
+  const online = friends.friends.filter((u) => isOnline(u));
+  const offline = friends.friends.filter((u) => !isOnline(u));
+  const pendingCount = friends.incoming.length + friends.outgoing.length;
+  const hasFriends = friends.friends.length > 0;
+
+  const presence = (u: string) =>
+    activities[u] ? (
+      <>
+        <Icon name="gamepad" size={12} /> {activities[u]}
+      </>
+    ) : isOnline(u) ? (
+      "Online"
+    ) : (
+      "Offline"
+    );
+
+  const dotKind = (u: string) =>
+    activities[u] ? "dnd" : isOnline(u) ? "on" : "off";
+
+  const FriendCard = ({ u }: { u: string }) => (
+    <div className="fcard" key={u}>
+      <button className="fcard-av" onClick={() => openProfile(u)} title={u}>
+        <Avatar handle={u} url={avatars[u]} size={44} />
+        <span className={`fcard-dot ${dotKind(u)}`} />
+      </button>
+      <button className="fcard-meta" onClick={() => openProfile(u)}>
+        <b>{u}</b>
+        <span className="fcard-status">{presence(u)}</span>
+      </button>
+      <div className="fcard-acts">
+        <button className="btnp primary" onClick={() => props.openDM(u)}>
+          Message
+        </button>
+        <button className="btnp" onClick={() => openProfile(u)}>
+          Profile
+        </button>
+      </div>
+    </div>
+  );
+
+  const focusAdd = () => {
+    setTab("all");
+    requestAnimationFrame(() => addRef.current?.focus());
+  };
+
   return (
-    <div className="panel">
-      <section className="card">
-        <h3>Add friend</h3>
-        <form className="add-form" onSubmit={props.addFriend}>
-          <input
-            value={props.addInput}
-            placeholder="username"
-            maxLength={32}
-            onChange={(e) => props.setAddInput(e.target.value)}
-          />
-          <button type="submit">Send request</button>
-        </form>
-        {props.addMsg && <div className="add-msg">{props.addMsg}</div>}
-      </section>
-
-      {friends.incoming.length > 0 && (
-        <section className="card">
-          <h3>Incoming requests</h3>
-          {friends.incoming.map((u) => (
-            <div className="frow" key={u}>
-              <span className={`dot ${isOnline(u) ? "on" : "off"}`} />
-              <button className="avatar-btn" onClick={() => openProfile(u)}>
-                <Avatar handle={u} url={avatars[u]} size={28} />
-              </button>
-              <button className="fname linklike" onClick={() => openProfile(u)}>
-                {u}
-              </button>
-              <button onClick={() => props.friendAction("accept", u)}>
-                Accept
-              </button>
-              <button
-                className="ghost"
-                onClick={() => props.friendAction("decline", u)}
-              >
-                Decline
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {friends.outgoing.length > 0 && (
-        <section className="card">
-          <h3>Pending (sent)</h3>
-          {friends.outgoing.map((u) => (
-            <div className="frow" key={u}>
-              <span className={`dot ${isOnline(u) ? "on" : "off"}`} />
-              <button className="avatar-btn" onClick={() => openProfile(u)}>
-                <Avatar handle={u} url={avatars[u]} size={28} />
-              </button>
-              <button className="fname linklike" onClick={() => openProfile(u)}>
-                {u}
-              </button>
-              <span className="muted">pending…</span>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section className="card">
-        <h3>Friends — {friends.friends.length}</h3>
-        {friends.friends.length === 0 ? (
-          <div className="hint">No friends yet. Add someone above.</div>
-        ) : (
-          friends.friends.map((u) => (
-            <div className="frow" key={u}>
-              <span className={`dot ${isOnline(u) ? "on" : "off"}`} />
-              <button className="avatar-btn" onClick={() => openProfile(u)}>
-                <Avatar handle={u} url={avatars[u]} size={28} />
-              </button>
-              <button className="fname linklike" onClick={() => openProfile(u)}>
-                {u}
-              </button>
-              <span className="muted">
-                {activities[u] ? (
-                  <>
-                    <Icon name="gamepad" size={11} /> {activities[u]}
-                  </>
-                ) : isOnline(u) ? (
-                  "online"
-                ) : (
-                  "offline"
-                )}
+    <div className="home">
+      <div className="home-hero">
+        <div className="home-hello">Good to see you, {identity}</div>
+        <div className="home-sub">
+          {online.length > 0
+            ? `${online.length} ${online.length === 1 ? "friend is" : "friends are"} online right now.`
+            : "Nobody's online right now — add a friend to get started."}
+        </div>
+        <div className="quick">
+          <button className="qpill" onClick={focusAdd}>
+            <span className="qic">
+              <Icon name="users" size={18} />
+            </span>
+            <span className="qt">
+              <b>Add a friend</b>
+              <small>By username</small>
+            </span>
+          </button>
+          {online.length > 0 && (
+            <button className="qpill" onClick={() => props.openDM(online[0])}>
+              <span className="qic">
+                <Icon name="message" size={18} />
               </span>
-              <button onClick={() => props.openDM(u)}>Message</button>
-              <button
-                className="ghost"
-                onClick={() => props.friendAction("remove", u)}
-              >
-                Remove
-              </button>
+              <span className="qt">
+                <b>New message</b>
+                <small>Start a DM</small>
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="home-body">
+        <div className="home-head">
+          <h3>Friends</h3>
+          <div className="home-seg">
+            <button
+              className={tab === "online" ? "on" : ""}
+              onClick={() => setTab("online")}
+            >
+              Online · {online.length}
+            </button>
+            <button
+              className={tab === "all" ? "on" : ""}
+              onClick={() => setTab("all")}
+            >
+              All · {friends.friends.length}
+            </button>
+            <button
+              className={tab === "pending" ? "on" : ""}
+              onClick={() => setTab("pending")}
+            >
+              Pending · {pendingCount}
+            </button>
+          </div>
+        </div>
+
+        {tab === "pending" ? (
+          <div className="fsection">
+            {pendingCount === 0 && (
+              <div className="home-empty-mini">No pending requests.</div>
+            )}
+            {friends.incoming.length > 0 && (
+              <>
+                <div className="fsection-label">
+                  Incoming — {friends.incoming.length}
+                </div>
+                {friends.incoming.map((u) => (
+                  <div className="fcard" key={u}>
+                    <button
+                      className="fcard-av"
+                      onClick={() => openProfile(u)}
+                      title={u}
+                    >
+                      <Avatar handle={u} url={avatars[u]} size={44} />
+                      <span className={`fcard-dot ${dotKind(u)}`} />
+                    </button>
+                    <button
+                      className="fcard-meta"
+                      onClick={() => openProfile(u)}
+                    >
+                      <b>{u}</b>
+                      <span className="fcard-status">
+                        Wants to be friends
+                      </span>
+                    </button>
+                    <div className="fcard-acts">
+                      <button
+                        className="btnp primary"
+                        onClick={() => props.friendAction("accept", u)}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        className="btnp"
+                        onClick={() => props.friendAction("decline", u)}
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+            {friends.outgoing.length > 0 && (
+              <>
+                <div className="fsection-label">
+                  Sent — {friends.outgoing.length}
+                </div>
+                {friends.outgoing.map((u) => (
+                  <div className="fcard" key={u}>
+                    <button
+                      className="fcard-av"
+                      onClick={() => openProfile(u)}
+                      title={u}
+                    >
+                      <Avatar handle={u} url={avatars[u]} size={44} />
+                      <span className={`fcard-dot ${dotKind(u)}`} />
+                    </button>
+                    <button
+                      className="fcard-meta"
+                      onClick={() => openProfile(u)}
+                    >
+                      <b>{u}</b>
+                      <span className="fcard-status">Request pending…</span>
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        ) : !hasFriends ? (
+          <div className="home-empty">
+            <div className="home-empty-ill">
+              <Icon name="users" size={34} />
             </div>
-          ))
+            <h4>Your circle starts here</h4>
+            <p>
+              Add friends by their Relay username to see who&apos;s around and
+              start conversations.
+            </p>
+            <button className="btnp primary big" onClick={focusAdd}>
+              + Add your first friend
+            </button>
+          </div>
+        ) : tab === "online" ? (
+          <div className="fsection">
+            {online.length === 0 ? (
+              <div className="home-empty-mini">
+                No friends online right now.
+              </div>
+            ) : (
+              online.map((u) => <FriendCard u={u} key={u} />)
+            )}
+          </div>
+        ) : (
+          <div className="fsection">
+            {online.length > 0 && (
+              <div className="fsection-label">Online — {online.length}</div>
+            )}
+            {online.map((u) => (
+              <FriendCard u={u} key={u} />
+            ))}
+            {offline.length > 0 && (
+              <div className="fsection-label">Offline — {offline.length}</div>
+            )}
+            {offline.map((u) => (
+              <FriendCard u={u} key={u} />
+            ))}
+          </div>
         )}
-      </section>
+
+        <div className="add-card">
+          <div className="add-card-label">Add a friend</div>
+          <form className="add-inline" onSubmit={props.addFriend}>
+            <input
+              ref={addRef}
+              value={props.addInput}
+              placeholder="Enter a username…"
+              maxLength={32}
+              onChange={(e) => props.setAddInput(e.target.value)}
+            />
+            <button type="submit" className="btnp primary">
+              Send request
+            </button>
+          </form>
+          {props.addMsg && <div className="add-msg">{props.addMsg}</div>}
+        </div>
+      </div>
     </div>
   );
 }

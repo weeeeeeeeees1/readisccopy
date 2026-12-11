@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Relay — Signature (concept)</title>
+<style>
+  :root{
+    --bg:#121216; --dock:#0e0e12; --lane:#17171c; --stage:#1a1a20; --raise:#232330;
+    --border:#272731; --text:#eeeef2; --muted:#8b8b96; --faint:#5c5c66;
+    --accent:#7c5cff; --accent-2:#b98bff; --accent-soft:rgba(124,92,255,.16);
+    --online:#3ddc97; --idle:#f2c14e; --dnd:#f0686b;
+    --sq:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;font-size:14px;overflow:hidden}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  .app{display:flex;height:100vh}
+
+  /* dock — signature squircle icon spine */
+  .dock{width:72px;flex-shrink:0;background:var(--dock);display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 0;border-right:1px solid var(--border)}
+  .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(140deg,var(--accent),var(--accent-2));display:grid;place-items:center;font-weight:800;color:#fff;font-size:17px;margin-bottom:6px}
+  .dk{position:relative;width:46px;height:46px;border-radius:var(--sq);background:var(--raise);color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:all .16s}
+  .dk:hover{color:var(--text);transform:translateY(-1px)}
+  .dk.on{background:var(--accent-soft);color:var(--accent-2)}
+  .dk.on::before{content:"";position:absolute;left:-14px;top:50%;transform:translateY(-50%);width:4px;height:22px;border-radius:0 4px 4px 0;background:var(--accent)}
+  .dk .b{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:9px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid var(--dock)}
+  .dock .me{margin-top:auto;position:relative;cursor:pointer}
+  .orb{width:44px;height:44px;border-radius:13px;background:linear-gradient(140deg,#7c5cff,#b98bff);display:grid;place-items:center;font-weight:800;color:#fff;position:relative}
+  .orb .dot{position:absolute;right:-2px;bottom:-2px;width:13px;height:13px;border-radius:50%;background:var(--online);border:2.5px solid var(--dock)}
+  .pop{position:absolute;left:58px;bottom:0;width:216px;background:var(--lane);border:1px solid var(--border);border-radius:14px;padding:7px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:none;z-index:10}
+  .pop.show{display:block;animation:rise .16s ease}
+  @keyframes rise{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+  .pop .ph{display:flex;gap:11px;align-items:center;padding:8px}
+  .pop .ph b{font-size:13.5px;display:block}.pop .ph span{font-size:11.5px;color:var(--muted)}
+  .pi{display:flex;gap:11px;padding:9px;border-radius:9px;color:var(--muted);font-size:13px;cursor:pointer}
+  .pi:hover{background:var(--raise);color:var(--text)}
+  .pop hr{border:0;border-top:1px solid var(--border);margin:5px 2px}
+
+  /* lane — contextual list */
+  .lane{width:252px;flex-shrink:0;background:var(--lane);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 14px}
+  .lane h2{font-size:19px;font-weight:750;letter-spacing:-.02em;padding:0 6px 2px}
+  .lane .cap{font-size:12.5px;color:var(--muted);padding:0 6px 14px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px 12px}
+  .chip{font-size:12px;font-weight:600;color:var(--muted);background:var(--stage);border:1px solid var(--border);border-radius:999px;padding:5px 12px;cursor:pointer;transition:all .15s}
+  .chip:hover{color:var(--text)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .lane .list{overflow:auto;display:flex;flex-direction:column;gap:2px}
+  .le{display:flex;align-items:center;gap:11px;padding:8px;border-radius:12px;cursor:pointer;transition:background .14s}
+  .le:hover{background:var(--stage)}
+  .le.on{background:var(--accent-soft)}
+  .le .nm{font-size:13.5px;font-weight:550}
+  .le .pre{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .le .tm{margin-left:auto;font-size:10.5px;color:var(--faint)}
+
+  /* squircle avatars — signature shape */
+  .av{border-radius:11px;flex-shrink:0;position:relative;display:grid;place-items:center;color:#fff;font-weight:700}
+  .av.s{width:34px;height:34px;font-size:13px}.av.l{width:48px;height:48px;font-size:17px;border-radius:14px}
+  .dot{position:absolute;right:-2px;bottom:-2px;border-radius:50%;border:2.5px solid var(--lane)}
+  .av.s .dot{width:11px;height:11px}.av.l .dot{width:13px;height:13px;border-color:var(--stage)}
+  .on{background:var(--online)}.idle{background:var(--idle)}.dnd{background:var(--dnd)}.off{background:#53535d}
+
+  /* stage */
+  .stage{flex:1;min-width:0;background:var(--stage);display:flex;flex-direction:column}
+  .shead{display:flex;align-items:center;gap:14px;padding:22px 30px 8px}
+  .shead .ttl{font-size:22px;font-weight:750;letter-spacing:-.02em}
+  .shead .cnt{font-size:13px;color:var(--muted);background:var(--raise);border:1px solid var(--border);border-radius:999px;padding:3px 11px}
+  .shead .spacer{flex:1}
+  .shead .add{height:36px;padding:0 16px;background:var(--accent);border:0;color:#fff;border-radius:11px;font-weight:650;font-size:13.5px;cursor:pointer}
+  .shead .add:hover{background:#8b6dff}
+
+  .sbody{flex:1;overflow:auto;padding:12px 30px 28px}
+  .glabel{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:650;margin:16px 4px 8px}
+  .glabel .ln{flex:1;height:1px;background:var(--border)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+  .card{position:relative;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:var(--lane);border:1px solid var(--border);cursor:pointer;overflow:hidden;transition:border-color .15s,transform .15s}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);transform:scaleY(0);transform-origin:center;transition:transform .16s}
+  .card:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .card:hover::before{transform:scaleY(1)}
+  .card .meta b{font-size:14.5px;font-weight:650}
+  .card .meta .st{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:2px}
+  .card .meta .st .md{width:6px;height:6px;border-radius:50%}
+  .card .go{margin-left:auto;display:flex;gap:7px}
+  .mini{width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--stage);color:var(--muted);display:grid;place-items:center;cursor:pointer}
+  .mini:hover{color:var(--text);border-color:var(--accent)}
+
+  .empty{display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100%;gap:15px;color:var(--muted)}
+  .empty.show{display:flex}
+  .empty .ill{width:92px;height:92px;border-radius:24px;background:linear-gradient(140deg,var(--accent-soft),transparent);border:1px solid var(--border);display:grid;place-items:center;color:var(--accent-2)}
+  .empty h3{color:var(--text);font-size:20px;font-weight:750;letter-spacing:-.01em}
+  .empty p{max-width:360px;font-size:14px;line-height:1.55}
+  .empty .cta{margin-top:4px;height:40px;padding:0 20px;background:var(--accent);border:0;color:#fff;border-radius:12px;font-weight:650;font-size:14px;cursor:pointer}
+
+  .demo{position:fixed;right:16px;bottom:14px;display:flex;gap:6px;z-index:40}
+  .demo button{font-size:11px;background:var(--raise);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer}
+  .demo button:hover{color:var(--text)}
+  .tag{position:fixed;left:50%;top:6px;transform:translateX(-50%);font-size:10.5px;letter-spacing:.04em;color:var(--faint);background:var(--lane);border:1px solid var(--border);padding:3px 9px;border-radius:20px;z-index:40}
+</style>
+</head>
+<body>
+<div class="tag">RELAY · SIGNATURE — concept prototype · mock data</div>
+<div class="app">
+  <aside class="dock">
+    <div class="logo">R</div>
+    <div class="dk on" title="Friends"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18a4 4 0 0 0-8 0"/><circle cx="12" cy="8" r="4"/></svg></div>
+    <div class="dk" title="Messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="b">3</span></div>
+    <div class="dk" title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg></div>
+    <div class="dk" title="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+    <div class="me" onclick="document.getElementById('pop').classList.toggle('show')">
+      <div class="orb">W<span class="dot"></span></div>
+      <div class="pop" id="pop">
+        <div class="ph"><div class="av s" style="background:linear-gradient(140deg,#7c5cff,#b98bff)">W<span class="dot on"></span></div><div><b>wesley</b><span>Online · 💬 Shipping v2</span></div></div>
+        <hr/><div class="pi">🟢 Change presence</div><div class="pi">💬 Custom status</div><div class="pi">🎨 Customize avatar</div><hr/><div class="pi">⚙️ Settings</div><div class="pi">🚪 Log out</div>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="lane">
+    <h2>People</h2>
+    <div class="cap">6 friends · 3 online</div>
+    <div class="chips" id="chips"><span class="chip on">Online</span><span class="chip">All</span><span class="chip">Pending</span></div>
+    <div class="list">
+      <div class="le on"><div class="av s" style="background:#e86a6a">MJ<span class="dot on"></span></div><div><div class="nm">Maya Johnson</div><div class="pre">push the branch tonight…</div></div><span class="tm">2m</span></div>
+      <div class="le"><div class="av s" style="background:#5b8def">TK<span class="dot idle"></span></div><div><div class="nm">Theo Kim</div><div class="pre">love the tabbed editor</div></div><span class="tm">1h</span></div>
+      <div class="le"><div class="av s" style="background:#2fae8f">SR<span class="dot dnd"></span></div><div><div class="nm">Sana Reza</div><div class="pre">lock the purple accent</div></div><span class="tm">3h</span></div>
+      <div class="le"><div class="av s" style="background:#b074e8">lu<span class="dot off"></span></div><div><div class="nm">lucas_dev</div><div class="pre">see you tomorrow</div></div><span class="tm">1d</span></div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="shead"><span class="ttl">Friends</span><span class="cnt" id="cnt">Online · 3</span><div class="spacer"></div><button class="add">+ Add friend</button></div>
+    <div class="sbody" id="sbody">
+      <div class="glabel">Online<div class="ln"></div></div>
+      <div class="grid">
+        <div class="card"><div class="av l" style="background:#e86a6a">MJ<span class="dot on"></span></div><div class="meta"><b>Maya Johnson</b><div class="st"><span class="md" style="background:var(--online)"></span>Listening to Relay Radio</div></div><div class="go"><button class="mini"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="mini">⋯</button></div></div>
+        <div class="card"><div class="av l" style="background:#5b8def">TK<span class="dot idle"></span></div><div class="meta"><b>Theo Kim</b><div class="st"><span class="md" style="background:var(--idle)"></span>Idle · 12m</div></div><div class="go"><button class="mini"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="mini">⋯</button></div></div>
+        <div class="card"><div class="av l" style="background:#2fae8f">SR<span class="dot dnd"></span></div><div class="meta"><b>Sana Reza</b><div class="st"><span class="md" style="background:var(--dnd)"></span>Do not disturb</div></div><div class="go"><button class="mini"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button class="mini">⋯</button></div></div>
+      </div>
+      <div class="glabel">Offline<div class="ln"></div></div>
+      <div class="grid">
+        <div class="card"><div class="av l" style="background:#b074e8">lu<span class="dot off"></span></div><div class="meta"><b>lucas_dev</b><div class="st"><span class="md" style="background:#53535d"></span>Offline</div></div><div class="go"><button class="mini">⋯</button></div></div>
+        <div class="card"><div class="av l" style="background:#c98a3a">no<span class="dot off"></span></div><div class="meta"><b>nora.p</b><div class="st"><span class="md" style="background:#53535d"></span>last seen 2h</div></div><div class="go"><button class="mini">⋯</button></div></div>
+        <div class="card"><div class="av l" style="background:#6a7bd0">di<span class="dot off"></span></div><div class="meta"><b>dimitri</b><div class="st"><span class="md" style="background:#53535d"></span>Offline</div></div><div class="go"><button class="mini">⋯</button></div></div>
+      </div>
+    </div>
+    <div class="empty" id="empty">
+      <div class="ill"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 18a4 4 0 0 0-8 0"/><circle cx="12" cy="8" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div>
+      <h3>Make Relay yours</h3>
+      <p>No friends yet. Add someone by their handle and they'll show up here with live presence and recent chats.</p>
+      <button class="cta">+ Add your first friend</button>
+    </div>
+  </section>
+</div>
+
+<div class="demo">
+  <button onclick="toggleEmpty(false)">Populated</button>
+  <button onclick="toggleEmpty(true)">Empty state</button>
+</div>
+<script>
+  document.querySelectorAll('#chips .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#chips .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');document.getElementById('cnt').textContent=c.textContent+(c.textContent==='Online'?' · 3':c.textContent==='All'?' · 6':' · 1')});
+  function toggleEmpty(on){document.getElementById('sbody').style.display=on?'none':'block';document.getElementById('empty').classList.toggle('show',on)}
+  document.addEventListener('click',e=>{if(!e.target.closest('.me'))document.getElementById('pop').classList.remove('show')});
+</script>
+</body>
+</html>
