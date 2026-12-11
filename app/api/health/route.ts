@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { durable, storeEnv, ping } from "@/app/lib/store";
+import { durable, storeEnv, ping, redisUrlInfo } from "@/app/lib/store";
 import { blobToken, blobVarNames } from "@/app/lib/blob";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,23 @@ export async function GET() {
   return NextResponse.json({
     durable,
     redis, // { ok: true } means Redis is reachable and storage persists
+    redisUrl: redisUrlInfo(), // safe URL shape (scheme / is-upstash); no secrets
+    // What to look for when server creation fails with "fetch failed":
+    //  - durable:false            → Redis not configured (set the env vars)
+    //  - redisUrl.scheme:"invalid"→ URL is missing https:// or is garbled
+    //  - redisUrl.isUpstashRest:false → URL isn't an Upstash REST endpoint
+    //  - redis.ok:false + error "fetch failed" with a valid-looking URL
+    //                            → the Upstash DB is unreachable/deleted/paused
+    diagnosis:
+      redis.ok === true
+        ? "ok"
+        : !durable
+          ? "redis not configured — set UPSTASH_REDIS_REST_URL/TOKEN (or KV_REST_API_URL/TOKEN)"
+          : redisUrlInfo().scheme !== "https"
+            ? "redis URL malformed — must start with https://"
+            : redisUrlInfo().isUpstashRest === false
+              ? "redis URL is not an Upstash REST endpoint — check UPSTASH_REDIS_REST_URL"
+              : "redis configured but unreachable — verify the Upstash database still exists and the URL/token are current",
     voice, // voice.enabled true means LiveKit audio is configured
     uploads: !!blobToken(), // image uploads (Vercel Blob, any token var name)
     uploadsEnv: {

@@ -24,8 +24,11 @@ const PRESENCE_PRUNE = 3_600_000; // drop presence entries older than 1h
 
 // ---------- backend selection ----------
 
+const redisUrl =
+  process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+
 function makeRedis(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const url = redisUrl;
   const token =
     process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (url && token) {
@@ -52,6 +55,32 @@ export function storeEnv() {
     UPSTASH_REDIS_REST_TOKEN: !!process.env.UPSTASH_REDIS_REST_TOKEN,
     KV_REST_API_URL: !!process.env.KV_REST_API_URL,
     KV_REST_API_TOKEN: !!process.env.KV_REST_API_TOKEN,
+  };
+}
+
+/**
+ * Safe shape diagnostics for the configured Redis REST URL — reveals the common
+ * misconfigurations behind a "fetch failed" (missing https:// scheme, a URL
+ * that isn't an Upstash REST host, or an empty/garbled value) WITHOUT leaking
+ * the host or any secret. The auth token lives in a separate env var and is
+ * never touched here.
+ */
+export function redisUrlInfo() {
+  if (!redisUrl) return { present: false as const };
+  let scheme = "";
+  let isUpstashRest = false;
+  try {
+    const u = new URL(redisUrl);
+    scheme = u.protocol.replace(":", ""); // "https" | "http"
+    isUpstashRest = u.hostname.endsWith(".upstash.io");
+  } catch {
+    scheme = "invalid"; // not a parseable URL (e.g. missing scheme)
+  }
+  return {
+    present: true as const,
+    scheme, // expected: "https"
+    isUpstashRest, // expected: true for an Upstash REST endpoint
+    length: redisUrl.length,
   };
 }
 
