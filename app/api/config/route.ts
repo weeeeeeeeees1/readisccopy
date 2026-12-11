@@ -11,7 +11,15 @@ export async function GET() {
   const cluster =
     process.env.NEXT_PUBLIC_PUSHER_CLUSTER || process.env.PUSHER_CLUSTER;
   const hasSecret = !!process.env.PUSHER_SECRET;
+
+  // Relay Village multiplayer: enabled only when a PartyKit host is set AND the
+  // token-signing secret exists (so we never advertise a room we can't auth to).
+  const villageHost =
+    process.env.NEXT_PUBLIC_PARTYKIT_HOST || process.env.PARTYKIT_HOST;
+  const villageReady = !!villageHost && !!process.env.VILLAGE_TOKEN_SECRET;
+
   return NextResponse.json({
     pusher: key && cluster && hasSecret ? { key, cluster } : null,
+    village: villageReady ? { host: villageHost } : null,
   });
 }

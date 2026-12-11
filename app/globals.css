@@ -3229,3 +3229,215 @@ button.danger {
     transition: none;
   }
 }
+
+/* =====================================================================
+   HOME: Hangout | Friends tabs + 2D pixel hangout
+   ===================================================================== */
+.home-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.home-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  z-index: 2;
+}
+.home-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.home-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.home-tab.active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.home-tab .badge {
+  margin-left: 2px;
+}
+.home-wrap > .home-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 104px; /* clear the floating dock */
+}
+
+.hangout {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: #5ea860;
+}
+.hangout-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+}
+.hangout-hud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.hangout-badge {
+  background: rgba(21, 20, 26, 0.82);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.hangout-hint {
+  background: rgba(21, 20, 26, 0.5);
+  color: #d8d5df;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 11.5px;
+}
+.hangout-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(21, 20, 26, 0.72);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.hangout-live.on {
+  color: #d8d5df;
+}
+.hangout-live .rv-dot {
+  width: 7px;
+  height: 7px;
+  background: #7a7684;
+}
+.hangout-live.on .rv-dot {
+  background: var(--online, #3ddc97);
+}
+.hangout-menu-tag {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.hangout-empty {
+  position: absolute;
+  left: 50%;
+  bottom: 124px;
+  transform: translateX(-50%);
+  width: min(320px, 86%);
+  text-align: center;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+.hangout-empty strong {
+  font-size: 15px;
+  color: var(--text);
+}
+.hangout-empty p {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.hangout-menu {
+  position: absolute;
+  right: 24px;
+  bottom: 124px;
+  width: 212px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 3;
+}
+.hangout-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 14px;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.hangout-menu-status {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 0 6px 6px;
+}
+.hangout-menu button {
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 9px 11px;
+  cursor: pointer;
+}
+.hangout-menu button:hover {
+  background: var(--bg-hover);
+}
+.hangout-menu-close {
+  color: var(--text-muted) !important;
+  font-size: 12.5px !important;
+}
+.rv-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.rv-dot.on {
+  background: var(--online);
+}
+.rv-dot.off {
+  background: var(--faint);
+}
