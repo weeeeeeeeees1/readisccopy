@@ -1,46 +1,9 @@
 "use client";
 
-import {
-  SignedIn,
-  SignedOut,
-  SignIn,
-  UserButton,
-  useUser,
-} from "@clerk/nextjs";
+import { SignedIn, SignedOut, SignIn, useUser } from "@clerk/nextjs";
 import ChatApp from "./ChatApp";
-
-const clerkAppearance = {
-  variables: {
-    colorPrimary: "#5b7cfa",
-    colorBackground: "#141517",
-    colorText: "#e8e8ea",
-    colorTextSecondary: "#9a9ba1",
-    colorInputBackground: "#26272b",
-    colorInputText: "#e8e8ea",
-    colorNeutral: "#e8e8ea",
-    borderRadius: "10px",
-  },
-  elements: {
-    rootBox: { width: "100%" },
-    card: {
-      backgroundColor: "#141517",
-      border: "1px solid #2c2d31",
-      boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
-    },
-    headerTitle: { color: "#e8e8ea" },
-    headerSubtitle: { color: "#9a9ba1" },
-    socialButtonsBlockButton: {
-      backgroundColor: "#26272b",
-      border: "1px solid #2c2d31",
-      color: "#e8e8ea",
-    },
-    dividerLine: { backgroundColor: "#2c2d31" },
-    dividerText: { color: "#9a9ba1" },
-    formFieldLabel: { color: "#e8e8ea" },
-    footer: { background: "transparent" },
-    footerActionText: { color: "#9a9ba1" },
-  },
-};
+import RelayUserMenu from "./components/RelayUserMenu";
+import { clerkAppearance } from "./lib/clerkAppearance";
 
 function deriveHandle(user: ReturnType<typeof useUser>["user"]): string {
   if (!user) return "user";
@@ -72,7 +35,7 @@ function SignedInApp() {
     <ChatApp
       identity={identity}
       avatarUrl={user?.imageUrl}
-      accountControl={<UserButton />}
+      accountControl={<RelayUserMenu />}
     />
   );
 }

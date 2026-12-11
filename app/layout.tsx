@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { clerkAppearance } from "./lib/clerkAppearance";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,5 +21,9 @@ export default function RootLayout({
     </html>
   );
   // Only mount Clerk when configured, so the app runs name-based without keys.
-  return clerkEnabled ? <ClerkProvider>{page}</ClerkProvider> : page;
+  return clerkEnabled ? (
+    <ClerkProvider appearance={clerkAppearance}>{page}</ClerkProvider>
+  ) : (
+    page
+  );
 }
