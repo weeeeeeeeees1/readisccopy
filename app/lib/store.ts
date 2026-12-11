@@ -212,6 +212,7 @@ const K = {
   activity: "relay:activity",
   status: "relay:status",
   pins: (topic: string) => `relay:pins:${topic}`,
+  avatars3d: "relay:avatars3d",
 };
 
 // ---------- helpers ----------
@@ -436,6 +437,20 @@ export async function setAvatar(handle: string, url: string): Promise<void> {
 
 export function getAvatars(): Promise<Record<string, string>> {
   return kv.hgetall(K.avatars);
+}
+
+// ---------- public API: 3D avatars (handle -> GLB model URL) ----------
+// The 2D render (K.avatars) stays the source for list/sidebar/message <img>
+// views; this parallel hash holds the GLB model URL used by the 3D canvas in
+// the profile card and voice room.
+
+export async function setAvatarModel(handle: string, model: string): Promise<void> {
+  if (!handle || !model) return;
+  await kv.hset(K.avatars3d, handle, model);
+}
+
+export function getAvatarModels(): Promise<Record<string, string>> {
+  return kv.hgetall(K.avatars3d);
 }
 
 // ---------- public API: activity ("Playing X", desktop-detected) ----------
