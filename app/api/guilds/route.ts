@@ -46,6 +46,24 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/**
+ * A thrown Upstash REST call surfaces as a low-level "fetch failed" (or a
+ * DNS/connection error). That means the storage backend is unreachable — a
+ * deploy-config problem, not a bad request. Give the user an actionable
+ * message instead of the raw "fetch failed", while the real cause is logged.
+ */
+function isStorageUnreachable(e: unknown): boolean {
+  const m = (e instanceof Error ? e.message : String(e)).toLowerCase();
+  return (
+    m.includes("fetch failed") ||
+    m.includes("econnrefused") ||
+    m.includes("enotfound") ||
+    m.includes("etimedout") ||
+    m.includes("getaddrinfo") ||
+    m.includes("network")
+  );
+}
+
 export async function POST(req: NextRequest) {
   try {
     return await handlePost(req);
@@ -53,6 +71,15 @@ export async function POST(req: NextRequest) {
     // Surface the real cause in server logs (Vercel) while returning a clear,
     // JSON error to the client instead of an opaque 500 with no body.
     console.error("[guilds][POST] failed:", e);
+    if (isStorageUnreachable(e)) {
+      return NextResponse.json(
+        {
+          error:
+            "Can't reach the server database right now. If this keeps happening, the storage (Upstash Redis) may be misconfigured — see /api/health.",
+        },
+        { status: 503 }
+      );
+    }
     const detail = e instanceof Error ? e.message : "unexpected server error";
     return NextResponse.json(
       { error: `Server error: ${detail}` },
