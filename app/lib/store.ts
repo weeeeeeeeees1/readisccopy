@@ -439,17 +439,17 @@ export function getAvatars(): Promise<Record<string, string>> {
   return kv.hgetall(K.avatars);
 }
 
-// ---------- public API: 3D avatars (handle -> GLB model URL) ----------
-// The 2D render (K.avatars) stays the source for list/sidebar/message <img>
-// views; this parallel hash holds the GLB model URL used by the 3D canvas in
-// the profile card and voice room.
+// ---------- public API: 3D avatars (handle -> config JSON) ----------
+// The 2D avatar (K.avatars) still backs list/sidebar/message views; this
+// parallel hash holds the procedural avatar recipe (JSON) rendered by the 3D
+// canvas in the profile card and voice room.
 
-export async function setAvatarModel(handle: string, model: string): Promise<void> {
-  if (!handle || !model) return;
-  await kv.hset(K.avatars3d, handle, model);
+export async function setAvatarConfig(handle: string, config: string): Promise<void> {
+  if (!handle || !config) return;
+  await kv.hset(K.avatars3d, handle, config);
 }
 
-export function getAvatarModels(): Promise<Record<string, string>> {
+export function getAvatarConfigs(): Promise<Record<string, string>> {
   return kv.hgetall(K.avatars3d);
 }
 

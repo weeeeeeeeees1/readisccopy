@@ -18,7 +18,7 @@ type Props = {
   token: string;
   me: string;
   avatars?: Record<string, string>;
-  models?: Record<string, string>;
+  configs?: Record<string, string>;
   openProfile?: (h: string) => void;
   onLeave: () => void;
 };
@@ -28,7 +28,7 @@ export default function VoiceRoom({
   token,
   me,
   avatars,
-  models,
+  configs,
   openProfile,
   onLeave,
 }: Props) {
@@ -151,7 +151,7 @@ export default function VoiceRoom({
         <div className="voice-grid">
           {participants.map((u) => {
             const url = avatars?.[u];
-            const model = models?.[u];
+            const config = configs?.[u];
             const isSpeaking = speakers.includes(u);
             const twoD = url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -172,9 +172,9 @@ export default function VoiceRoom({
                 key={u}
                 onClick={() => openProfile?.(u)}
               >
-                {model ? (
+                {config ? (
                   <Avatar3D
-                    url={model}
+                    config={config}
                     size={72}
                     idle={false}
                     speaking={isSpeaking}
