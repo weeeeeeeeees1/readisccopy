@@ -18,8 +18,18 @@ export async function GET() {
     process.env.NEXT_PUBLIC_PARTYKIT_HOST || process.env.PARTYKIT_HOST;
   const villageReady = !!villageHost && !!process.env.VILLAGE_TOKEN_SECRET;
 
+  // Voice: real LiveKit audio is available only when all three vars are set.
+  // The client uses this to show the correct voice copy (ready-to-join vs. the
+  // presence-only shell) instead of always telling the user to set env vars.
+  const voiceReady = !!(
+    process.env.NEXT_PUBLIC_LIVEKIT_URL &&
+    process.env.LIVEKIT_API_KEY &&
+    process.env.LIVEKIT_API_SECRET
+  );
+
   return NextResponse.json({
     pusher: key && cluster && hasSecret ? { key, cluster } : null,
     village: villageReady ? { host: villageHost } : null,
+    voice: voiceReady,
   });
 }

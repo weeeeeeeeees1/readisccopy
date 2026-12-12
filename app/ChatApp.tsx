@@ -350,6 +350,7 @@ export default function ChatApp({
   );
   const pusherEnabled = !!pusher;
   const [villageHost, setVillageHost] = useState<string | null>(null);
+  const [voiceAudio, setVoiceAudio] = useState(false);
 
   const [addInput, setAddInput] = useState("");
   const [addMsg, setAddMsg] = useState("");
@@ -595,9 +596,11 @@ export default function ChatApp({
         (d: {
           pusher?: { key: string; cluster: string } | null;
           village?: { host: string } | null;
+          voice?: boolean;
         }) => {
           if (d.pusher) setPusher(d.pusher);
           if (d.village?.host) setVillageHost(d.village.host);
+          setVoiceAudio(!!d.voice);
         }
       )
       .catch(() => {});
@@ -1674,6 +1677,7 @@ export default function ChatApp({
           ) : (
             <VoicePanel
               room={activeGuild?.name ?? "voice"}
+              audioAvailable={voiceAudio}
               inVoice={inVoice}
               muted={muted}
               setMuted={setMuted}
@@ -3072,6 +3076,7 @@ function FriendsPanel(props: {
 
 function VoicePanel(props: {
   room: string;
+  audioAvailable: boolean;
   inVoice: boolean;
   muted: boolean;
   setMuted: (v: boolean) => void;
@@ -3086,10 +3091,19 @@ function VoicePanel(props: {
   return (
     <div className="panel">
       <div className="voice-banner">
-        <Icon name="headphones" size={14} /> Voice shell — the participant list
-        is live, but there’s no audio yet.
-        Set LiveKit env vars to enable real audio in room{" "}
-        <code>{props.room}</code>.
+        <Icon name="headphones" size={14} />{" "}
+        {props.audioAvailable ? (
+          <>
+            Live audio is ready in <code>{props.room}</code> — press{" "}
+            <strong>Join</strong> to connect your mic.
+          </>
+        ) : (
+          <>
+            Voice shell — the participant list is live, but there’s no audio yet.
+            Set LiveKit env vars to enable real audio in room{" "}
+            <code>{props.room}</code>.
+          </>
+        )}
       </div>
 
       <section className="card">
