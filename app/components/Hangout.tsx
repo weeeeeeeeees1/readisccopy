@@ -152,12 +152,16 @@ export default function Hangout({
   sampleRef.current = village.sample;
   const sendRef = useRef(village.send);
   sendRef.current = village.send;
-  const liveRef = useRef(multiplayer && village.connected);
-  liveRef.current = multiplayer && village.connected;
+  // "Live" only when a configured room is actually connected. Until then (and if
+  // it never connects — room not deployed, secret mismatch, etc.) we show the
+  // presence fallback below, so the village is never empty because of config.
+  const live = multiplayer && village.connected;
+  const liveRef = useRef(live);
+  liveRef.current = live;
 
-  // Fallback (no room configured): online friends at deterministic idle slots.
+  // Online friends at deterministic idle slots. Used when there is no room, and
+  // as the fallback whenever a configured room is not (yet) connected.
   const villagers = useMemo<Villager[]>(() => {
-    if (multiplayer) return [];
     const online = friends.filter((f) => isOnline(f));
     return online.slice(0, SLOTS.length).map((name, i) => ({
       name,
@@ -171,10 +175,24 @@ export default function Hangout({
       moving: false,
       isFriend: true,
     }));
-  }, [friends, configs, statuses, isOnline, multiplayer]);
+  }, [friends, configs, statuses, isOnline]);
 
   // How many OTHER people are present (drives the empty state).
-  const othersCount = multiplayer ? village.count : villagers.length;
+  const othersCount = live ? village.count : villagers.length;
+
+  // Show "Connecting…" only briefly. If a configured room never connects, hide
+  // the indicator rather than trapping the user on it — the room keeps retrying
+  // silently and online friends remain visible via the fallback above.
+  const [connectingVisible, setConnectingVisible] = useState(false);
+  useEffect(() => {
+    if (!multiplayer || village.connected) {
+      setConnectingVisible(false);
+      return;
+    }
+    setConnectingVisible(true);
+    const t = setTimeout(() => setConnectingVisible(false), 7000);
+    return () => clearTimeout(t);
+  }, [multiplayer, village.connected]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const player = useRef({ x: 0, y: 30 });
@@ -439,7 +457,7 @@ export default function Hangout({
       <canvas ref={canvasRef} className="hangout-canvas" onClick={onClick} />
       <div className="hangout-hud">
         <span className="hangout-badge">Relay Village</span>
-        {multiplayer && (
+        {multiplayer && (village.connected || connectingVisible) && (
           <span className={`hangout-live ${village.connected ? "on" : ""}`}>
             <span className="rv-dot on" />
             {village.connected ? "Live" : "Connecting…"}
@@ -452,7 +470,7 @@ export default function Hangout({
         <div className="hangout-empty">
           <strong>You&rsquo;ve got the village to yourself</strong>
           <p>
-            Wander around with WASD. When {multiplayer ? "people" : "friends"} come
+            Wander around with WASD. When {live ? "people" : "friends"} come
             online they&rsquo;ll show up here to hang out.
           </p>
           {onAddFriend && (
