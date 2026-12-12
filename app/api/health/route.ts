@@ -33,7 +33,7 @@ export async function GET() {
       redis.ok === true
         ? "ok"
         : !durable
-          ? "redis not configured — set UPSTASH_REDIS_REST_URL/TOKEN (or KV_REST_API_URL/TOKEN)"
+          ? "redis not configured — set UPSTASH_REDIS_REST_URL/TOKEN (or KV_REST_API_URL/TOKEN). If a Vercel storage connection added STORAGE_*-prefixed vars, this build now reads those automatically after redeploy."
           : redisUrlInfo().scheme !== "https"
             ? "redis URL malformed — must start with https://"
             : redisUrlInfo().isUpstashRest === false
