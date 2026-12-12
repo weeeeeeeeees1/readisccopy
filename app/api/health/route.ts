@@ -38,7 +38,7 @@ export async function GET() {
             ? "redis URL malformed — must start with https://"
             : redisUrlInfo().isUpstashRest === false
               ? "redis URL is not an Upstash REST endpoint — check UPSTASH_REDIS_REST_URL"
-              : "redis configured but unreachable — verify the Upstash database still exists and the URL/token are current",
+              : `redis configured but the database can't be reached ("${redis.error ?? "fetch failed"}"). The URL is well-formed, so the Upstash DB it points to was almost certainly archived or deleted — the connection string is stale. Fix: point KV_REST_API_URL/TOKEN (or UPSTASH_REDIS_REST_URL/TOKEN) at your CURRENT database's REST endpoint, delete any leftover bare vars from the old DB, then redeploy. Compare redisUrl.host (${redisUrlInfo().host || "unknown"}) against your live Upstash DB's REST host to confirm they match.`,
     voice, // voice.enabled true means LiveKit audio is configured
     uploads: !!blobToken(), // image uploads (Vercel Blob, any token var name)
     uploadsEnv: {
