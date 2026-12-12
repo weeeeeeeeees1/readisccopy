@@ -24,13 +24,46 @@ const PRESENCE_PRUNE = 3_600_000; // drop presence entries older than 1h
 
 // ---------- backend selection ----------
 
-const redisUrl =
-  process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+/**
+ * Resolve the Upstash/KV REST credentials.
+ *
+ * Besides the standard names, Vercel prefixes EVERY variable when a storage
+ * integration is connected under a custom connection name — e.g. naming the
+ * connection "STORAGE" yields STORAGE_KV_REST_API_URL + STORAGE_KV_REST_API_TOKEN
+ * instead of the bare names. That is an extremely easy way to end up with a
+ * configured database the app can't see (durable silently false → creates don't
+ * persist). So if the bare names aren't both set, we look for any prefixed
+ * url/token pair that share the SAME prefix (never mixing two connections).
+ */
+function resolveKvCreds(): { url: string; token: string; source: string } {
+  const bareUrl =
+    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+  const bareToken =
+    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+  if (bareUrl && bareToken) return { url: bareUrl, token: bareToken, source: "standard" };
+
+  // prefixed Vercel-KV pair, e.g. <PREFIX>KV_REST_API_URL / <PREFIX>KV_REST_API_TOKEN
+  for (const suffix of ["KV_REST_API", "UPSTASH_REDIS_REST"] as const) {
+    for (const [key, val] of Object.entries(process.env)) {
+      if (!val) continue;
+      const m = key.match(new RegExp(`^(.*)${suffix}_URL$`));
+      if (!m || m[1] === "") continue; // skip the bare name (handled above)
+      const token = process.env[`${m[1]}${suffix}_TOKEN`];
+      if (token) return { url: val, token, source: `${m[1]}${suffix}_*` };
+    }
+  }
+  return { url: "", token: "", source: "none" };
+}
+
+const kvCreds = resolveKvCreds();
+const redisUrl = kvCreds.url;
+
+/** How the Redis creds were found: "standard", a prefix like "STORAGE_KV_REST_API_*", or "none". */
+export const redisCredSource = kvCreds.source;
 
 function makeRedis(): Redis | null {
-  const url = redisUrl;
-  const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const url = kvCreds.url;
+  const token = kvCreds.token;
   if (url && token) {
     // Auto-pipelining batches the commands we fire together (e.g. the burst of
     // writes in createGuild via Promise.all) into a single REST round-trip,
@@ -55,6 +88,9 @@ export function storeEnv() {
     UPSTASH_REDIS_REST_TOKEN: !!process.env.UPSTASH_REDIS_REST_TOKEN,
     KV_REST_API_URL: !!process.env.KV_REST_API_URL,
     KV_REST_API_TOKEN: !!process.env.KV_REST_API_TOKEN,
+    // how the creds were actually resolved: "standard", a prefix such as
+    // "STORAGE_KV_REST_API_*" (a named Vercel connection), or "none"
+    resolvedFrom: redisCredSource,
   };
 }
 
