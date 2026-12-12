@@ -2873,6 +2873,26 @@ button.danger {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.dm-meta {
+  flex: 1 1 auto;
+}
+/* Unread conversation: brighter name + a small accent pip on the right. */
+.dm-row.unread .dm-name {
+  font-weight: 700;
+  color: var(--text);
+}
+.dm-row.unread .dm-sub {
+  color: var(--accent-2);
+}
+.dm-unread {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
 
 /* Server switcher chips */
 .server-sidebar {

@@ -4,6 +4,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -182,6 +183,11 @@ export default function ChatApp({
   const lastServerRef = useRef<{ gid: string; id: string } | null>(null);
   const [dmSearch, setDmSearch] = useState("");
   const [homeTab, setHomeTab] = useState<"hangout" | "friends">("hangout");
+  // Unread DMs: latest activity per peer (from sync) vs. a per-device last-read
+  // map (localStorage). A peer is unread when its activity is newer than read.
+  const [dmActivity, setDmActivity] = useState<Record<string, number>>({});
+  const [dmRead, setDmRead] = useState<Record<string, number>>({});
+  const dmReadSeededRef = useRef(false);
 
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [channels, setChannels] = useState<string[]>(["general"]);
@@ -365,6 +371,7 @@ export default function ChatApp({
         configs: Record<string, string>;
         activities: Record<string, string>;
         statuses: Record<string, string>;
+        dmActivity?: Record<string, number>;
         durable: boolean;
       };
       setOnline(data.online ?? []);
@@ -373,9 +380,76 @@ export default function ChatApp({
       if (data.configs) setConfigs(data.configs);
       if (data.activities) setActivities(data.activities);
       if (data.statuses) setStatuses(data.statuses);
+      if (data.dmActivity) {
+        const act = data.dmActivity;
+        setDmActivity(act);
+        // On a device with no stored read-map, the first sync's snapshot is the
+        // baseline: treat everything already there as read so an upgrade (or a
+        // new device) doesn't show a wall of false unreads. Only activity that
+        // arrives after this first contact counts as unread.
+        if (!dmReadSeededRef.current) {
+          dmReadSeededRef.current = true;
+          setDmRead((prev) =>
+            Object.keys(prev).length ? prev : { ...act }
+          );
+        }
+      }
       setDurable(data.durable);
     } catch {}
   }, [identity, avatarUrl, myActivity, myStatus]);
+
+  // ---- unread DM tracking ----
+  // Load this device's last-read map for the signed-in identity.
+  useEffect(() => {
+    dmReadSeededRef.current = false;
+    if (typeof window === "undefined" || !identity) {
+      setDmRead({});
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`relay-dmread:${identity}`);
+      if (raw) {
+        setDmRead(JSON.parse(raw) as Record<string, number>);
+        dmReadSeededRef.current = true;
+      } else {
+        setDmRead({});
+      }
+    } catch {
+      setDmRead({});
+    }
+  }, [identity]);
+
+  // Persist the last-read map whenever it changes.
+  useEffect(() => {
+    if (typeof window === "undefined" || !identity) return;
+    if (!dmReadSeededRef.current) return;
+    try {
+      localStorage.setItem(`relay-dmread:${identity}`, JSON.stringify(dmRead));
+    } catch {}
+  }, [dmRead, identity]);
+
+  // Mark the open DM read as its activity / messages advance.
+  useEffect(() => {
+    if (view.type !== "dm") return;
+    const peer = view.id;
+    const latest = Math.max(
+      dmActivity[peer] ?? 0,
+      messages.length ? messages[messages.length - 1].ts : 0
+    );
+    if (latest <= 0) return;
+    setDmRead((prev) =>
+      (prev[peer] ?? 0) >= latest ? prev : { ...prev, [peer]: latest }
+    );
+  }, [view, dmActivity, messages]);
+
+  // Peers with activity newer than what this device has read.
+  const unreadPeers = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of friends.friends) {
+      if ((dmActivity[f] ?? 0) > (dmRead[f] ?? 0)) set.add(f);
+    }
+    return set;
+  }, [friends.friends, dmActivity, dmRead]);
 
   // ask for notification permission once
   useEffect(() => {
@@ -1276,11 +1350,26 @@ export default function ChatApp({
                   .filter((f) =>
                     f.toLowerCase().includes(dmSearch.trim().toLowerCase())
                   )
-                  .sort((a, b) => Number(isOnline(b)) - Number(isOnline(a)))
-                  .map((f) => (
+                  .sort((a, b) => {
+                    // Unread first, then by most recent activity, then online,
+                    // then alphabetical.
+                    const ua = unreadPeers.has(a) ? 1 : 0;
+                    const ub = unreadPeers.has(b) ? 1 : 0;
+                    if (ua !== ub) return ub - ua;
+                    const ta = dmActivity[a] ?? 0;
+                    const tb = dmActivity[b] ?? 0;
+                    if (ta !== tb) return tb - ta;
+                    const oa = Number(isOnline(a));
+                    const ob = Number(isOnline(b));
+                    if (oa !== ob) return ob - oa;
+                    return a.localeCompare(b);
+                  })
+                  .map((f) => {
+                    const unread = unreadPeers.has(f);
+                    return (
                     <button
                       key={f}
-                      className={`dm-row${view.type === "dm" && view.id === f ? " active" : ""}`}
+                      className={`dm-row${view.type === "dm" && view.id === f ? " active" : ""}${unread ? " unread" : ""}`}
                       onClick={() => setView({ type: "dm", id: f })}
                     >
                       <span className="dm-av">
@@ -1299,8 +1388,12 @@ export default function ChatApp({
                               : "Offline"}
                         </span>
                       </span>
+                      {unread && (
+                        <span className="dm-unread" aria-label="Unread messages" />
+                      )}
                     </button>
-                  ))
+                    );
+                  })
               )}
             </div>
           </aside>
@@ -2022,12 +2115,19 @@ export default function ChatApp({
           <button
             className={`dock-item${section === "dms" ? " active" : ""}`}
             aria-current={section === "dms" ? "page" : undefined}
-            aria-label="Direct messages"
+            aria-label={
+              unreadPeers.size > 0
+                ? `Direct messages, ${unreadPeers.size} unread`
+                : "Direct messages"
+            }
             title="DMs"
             onClick={goDms}
           >
             <Icon name="message" size={22} />
             <span className="dock-label">DMs</span>
+            {unreadPeers.size > 0 && (
+              <span className="dock-badge">{unreadPeers.size}</span>
+            )}
           </button>
 
           <button

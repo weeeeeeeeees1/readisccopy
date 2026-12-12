@@ -11,6 +11,7 @@ import {
   setStatus,
   getStatuses,
   getAvatarConfigs,
+  getDmActivity,
   durable,
 } from "@/app/lib/store";
 import { clean } from "@/app/lib/util";
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
   await heartbeat(me);
   if (b.activity !== undefined) await setActivity(me, activity);
   if (b.status !== undefined) await setStatus(me, status);
-  const [online, friends, avatars, activities, statuses, configs] =
+  const [online, friends, avatars, activities, statuses, configs, dmActivity] =
     await Promise.all([
       onlineUsers(),
       getFriendState(me),
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
       getActivities(),
       getStatuses(),
       getAvatarConfigs(),
+      getDmActivity(me),
     ]);
   // Seed the account photo only if nothing is stored yet, so a custom avatar
   // set via /api/avatar wins and isn't overwritten each sync.
@@ -75,6 +77,7 @@ export async function POST(req: NextRequest) {
     activities,
     statuses,
     configs,
+    dmActivity,
     durable,
   });
 }

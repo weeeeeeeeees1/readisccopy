@@ -309,6 +309,7 @@ const K = {
   status: "relay:status",
   pins: (topic: string) => `relay:pins:${topic}`,
   avatars3d: "relay:avatars3d",
+  dmActivity: (n: string) => `relay:dmact:${n}`,
 };
 
 // ---------- helpers ----------
@@ -353,10 +354,31 @@ export async function addDirectMessage(
   msg: Message
 ): Promise<void> {
   await kv.lpushTrim(K.dm(me, peer), msg, MAX_PER_CHANNEL);
+  // Bump the last-activity timestamp for this conversation on BOTH sides so each
+  // participant's sync can surface a fresh/unread indicator without reading the
+  // whole message list. Keyed by the other person in the conversation.
+  const ts = String(msg.ts);
+  await Promise.all([
+    kv.hset(K.dmActivity(peer), me, ts),
+    kv.hset(K.dmActivity(me), peer, ts),
+  ]);
 }
 
 export function getDirectMessages(me: string, peer: string, since: number) {
   return readMessages(K.dm(me, peer), since);
+}
+
+// Latest DM timestamp per conversation partner, for unread indicators.
+export async function getDmActivity(
+  me: string
+): Promise<Record<string, number>> {
+  const raw = await kv.hgetall(K.dmActivity(me));
+  const out: Record<string, number> = {};
+  for (const [peer, ts] of Object.entries(raw)) {
+    const n = Number(ts);
+    if (peer && Number.isFinite(n) && n > 0) out[peer] = n;
+  }
+  return out;
 }
 
 async function editInList(
