@@ -11,8 +11,17 @@ import {
 import dynamic from "next/dynamic";
 import Pusher from "pusher-js";
 import { channelTopic, dmTopic } from "./lib/util";
+import Icon from "./components/Icon";
+import Avatar from "./components/Avatar";
+import type { ScreenTrack, VoiceState } from "./components/VoiceConnection";
 
-const VoiceRoom = dynamic(() => import("./components/VoiceRoom"), {
+const VoiceConnection = dynamic(() => import("./components/VoiceConnection"), {
+  ssr: false,
+});
+const VoiceSurface = dynamic(() => import("./components/VoiceSurface"), {
+  ssr: false,
+});
+const HangoutPanel = dynamic(() => import("./components/HangoutPanel"), {
   ssr: false,
 });
 const AvatarEditor = dynamic(() => import("./components/AvatarEditor"), {
@@ -119,140 +128,7 @@ type Message = {
 
 const EMOJI_PALETTE = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🔥", "👀"];
 
-// ---- inline line-icons (currentColor, themeable) ----
-const ICON_PATHS: Record<string, ReactNode> = {
-  users: (
-    <>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </>
-  ),
-  volume: (
-    <>
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-    </>
-  ),
-  download: (
-    <>
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </>
-  ),
-  logout: (
-    <>
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </>
-  ),
-  login: (
-    <>
-      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-      <polyline points="10 17 15 12 10 7" />
-      <line x1="15" y1="12" x2="3" y2="12" />
-    </>
-  ),
-  smile: (
-    <>
-      <circle cx="12" cy="12" r="10" />
-      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
-      <line x1="9" y1="9" x2="9.01" y2="9" />
-      <line x1="15" y1="9" x2="15.01" y2="9" />
-    </>
-  ),
-  pin: (
-    <>
-      <line x1="12" y1="17" x2="12" y2="22" />
-      <path d="M5 17h14l-1.65-9.9A2 2 0 0 0 15.38 5.4L8.62 5.4A2 2 0 0 0 6.65 7.1Z" />
-    </>
-  ),
-  edit: (
-    <>
-      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </>
-  ),
-  trash: (
-    <>
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    </>
-  ),
-  search: (
-    <>
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </>
-  ),
-  plus: (
-    <>
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </>
-  ),
-  x: (
-    <>
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </>
-  ),
-  gamepad: (
-    <>
-      <line x1="6" y1="12" x2="10" y2="12" />
-      <line x1="8" y1="10" x2="8" y2="14" />
-      <line x1="15" y1="13" x2="15.01" y2="13" />
-      <line x1="18" y1="11" x2="18.01" y2="11" />
-      <rect x="2" y="6" width="20" height="12" rx="4" />
-    </>
-  ),
-  message: (
-    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z" />
-  ),
-  headphones: (
-    <>
-      <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-      <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
-    </>
-  ),
-  crown: (
-    <path d="M2 6l4 4 6-7 6 7 4-4-2 13H4L2 6z" />
-  ),
-  "arrow-down": (
-    <>
-      <path d="M12 5v14" />
-      <path d="M19 12l-7 7-7-7" />
-    </>
-  ),
-  home: (
-    <>
-      <path d="M3 9.5 12 3l9 6.5" />
-      <path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10" />
-    </>
-  ),
-};
-function Icon({ name, size = 18 }: { name: string; size?: number }) {
-  return (
-    <svg
-      className="icon"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON_PATHS[name]}
-    </svg>
-  );
-}
+// Icons + Avatar live in shared modules so the Hangout panel can reuse them.
 type FriendState = { friends: string[]; incoming: string[]; outgoing: string[] };
 type Guild = { id: string; name: string; owner: string };
 type View =
@@ -310,7 +186,6 @@ export default function ChatApp({
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [channels, setChannels] = useState<string[]>(["general"]);
   const [members, setMembers] = useState<string[]>([]);
-  const [showMembers, setShowMembers] = useState(true);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogInput, setDialogInput] = useState("");
   const [dialogError, setDialogError] = useState("");
@@ -359,8 +234,13 @@ export default function ChatApp({
 
   const [inVoice, setInVoice] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [participants, setParticipants] = useState<string[]>([]);
+  const [speakers, setSpeakers] = useState<string[]>([]);
+  const [screens, setScreens] = useState<ScreenTrack[]>([]);
   const [live, setLive] = useState<{ url: string; token: string } | null>(null);
+  const [showHangout, setShowHangout] = useState(true);
+  const voiceSinkRef = useRef<HTMLDivElement>(null);
 
   const sinceRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -1062,10 +942,16 @@ export default function ChatApp({
     setAddInput("");
   }
 
-  // ---- voice (presence-only shell; skipped when LiveKit audio is active) ----
+  // ---- voice lounge occupancy (presence poll); skipped when LiveKit is live,
+  // since the persistent VoiceConnection reports participants directly. Runs
+  // for the active server so the Hangout panel shows the lounge in any channel.
   useEffect(() => {
-    if (view.type !== "voice" || live) return;
-    const room = `g_${view.gid}`;
+    if (live) return;
+    if (!activeGid) {
+      setParticipants([]);
+      return;
+    }
+    const room = `g_${activeGid}`;
     const tick = async () => {
       try {
         if (inVoice) {
@@ -1088,12 +974,15 @@ export default function ChatApp({
     tick();
     const id = setInterval(tick, 3000);
     return () => clearInterval(id);
-  }, [view, inVoice, identity, live]);
+  }, [activeGid, inVoice, identity, live]);
 
-  async function joinVoice() {
-    if (view.type !== "voice") return;
-    const room = `g_${view.gid}`;
+  async function joinVoice(gid?: string) {
+    const g = gid ?? (view.type === "voice" ? view.gid : activeGid);
+    if (!g) return;
+    const room = `g_${g}`;
     lastVoiceRoom.current = room;
+    setMuted(false);
+    setSharing(false);
     try {
       const res = await fetch(
         `/api/voice/token?room=${room}&identity=${encodeURIComponent(identity)}`,
@@ -1123,6 +1012,9 @@ export default function ChatApp({
     const wasLive = live !== null;
     setLive(null);
     setInVoice(false);
+    setSharing(false);
+    setSpeakers([]);
+    setScreens([]);
     if (!wasLive && room) {
       await fetch("/api/voice", {
         method: "POST",
@@ -1132,15 +1024,16 @@ export default function ChatApp({
     }
   }
 
-  // disconnect voice when navigating away from the voice view
+  // "Talk while you browse": a real LiveKit call persists across navigation —
+  // only an explicit Leave or unload disconnects it. A presence-only shell
+  // (no audio) still drops when you navigate out of the servers area.
   useEffect(() => {
-    if (view.type === "voice") return;
-    if (!inVoice && !live) return;
+    if (live) return; // keep the live call alive while browsing
+    if (!inVoice) return;
+    if (activeGid) return; // still in the servers area
     const room = lastVoiceRoom.current;
-    const wasLive = live !== null;
-    setLive(null);
     setInVoice(false);
-    if (!wasLive && room) {
+    if (room) {
       fetch("/api/voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1148,7 +1041,7 @@ export default function ChatApp({
       }).catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.type]);
+  }, [activeGid, live, inVoice]);
 
   // leave voice on unload
   useEffect(() => {
@@ -1460,12 +1353,13 @@ export default function ChatApp({
                   </span>
                   <div className="guild-actions">
                     <button
-                      className="leave-btn"
-                      onClick={() => setShowMembers((v) => !v)}
-                      title="Toggle member list"
-                      aria-label="Toggle member list"
+                      className={`leave-btn${showHangout ? " on" : ""}`}
+                      onClick={() => setShowHangout((v) => !v)}
+                      title="Toggle Hangout panel"
+                      aria-label="Toggle Hangout panel"
+                      aria-pressed={showHangout}
                     >
-                      <Icon name="users" size={16} />
+                      <Icon name="gamepad" size={16} />
                     </button>
                     <button className="invite-btn" onClick={makeInvite}>
                       Invite
@@ -1523,7 +1417,7 @@ export default function ChatApp({
                     onClick={() => setView({ type: "voice", gid: activeGid })}
                   >
                     <Icon name="volume" size={15} /> lounge
-                    {view.type === "voice" && participants.length > 0 && (
+                    {participants.length > 0 && (
                       <span className="count">{participants.length}</span>
                     )}
                   </button>
@@ -1551,6 +1445,30 @@ export default function ChatApp({
         {(view.type === "channel" || view.type === "dm" || view.type === "voice") && (
           <header className="header">
             <span className="header-title">{header}</span>
+            {view.type === "channel" && inVoice && !showHangout && (
+              <div className="header-voice" aria-label="Voice controls">
+                <span className="header-voice-dot" />
+                <span className="header-voice-label">
+                  In lounge · {participants.length}
+                </span>
+                <button
+                  className={muted ? "ghost" : ""}
+                  onClick={() => setMuted((m) => !m)}
+                  title={muted ? "Unmute" : "Mute"}
+                  aria-label={muted ? "Unmute" : "Mute"}
+                >
+                  <Icon name={muted ? "mic-off" : "mic"} size={15} />
+                </button>
+                <button
+                  className="danger"
+                  onClick={leaveVoice}
+                  title="Disconnect"
+                  aria-label="Disconnect from voice"
+                >
+                  <Icon name="logout" size={15} />
+                </button>
+              </div>
+            )}
             {(view.type === "channel" || view.type === "dm") && (
               <div className="header-actions">
                 <button title="Pinned messages" onClick={openPins}>
@@ -1662,34 +1580,24 @@ export default function ChatApp({
             )}
           </div>
         ) : view.type === "voice" ? (
-          live && inVoice ? (
-            <div className="panel">
-              <VoiceRoom
-                url={live.url}
-                token={live.token}
-                me={identity}
-                avatars={avatars}
-                configs={configs}
-                openProfile={setProfile}
-                onLeave={leaveVoice}
-              />
-            </div>
-          ) : (
-            <VoicePanel
-              room={activeGuild?.name ?? "voice"}
+          <div className="panel voice-lounge">
+            <VoiceSurface
+              channelLabel={`${activeGuild?.name ?? "Server"} · lounge`}
+              connected={inVoice}
               audioAvailable={voiceAudio}
-              inVoice={inVoice}
-              muted={muted}
-              setMuted={setMuted}
               participants={participants}
-              me={identity}
-              avatars={avatars}
+              speakers={speakers}
+              muted={muted}
+              sharing={sharing}
+              screens={screens}
               configs={configs}
-              openProfile={setProfile}
-              join={joinVoice}
-              leave={leaveVoice}
+              full
+              onJoin={() => joinVoice(view.gid)}
+              onLeave={leaveVoice}
+              onToggleMute={() => setMuted((m) => !m)}
+              onToggleShare={() => setSharing((s) => !s)}
             />
-          )
+          </div>
         ) : (
           <>
             <div
@@ -1949,61 +1857,28 @@ export default function ChatApp({
         )}
       </main>
 
-      {activeGid && showMembers && (
-        <aside className="members">
-          <div className="members-list">
-            {(() => {
-              const onlineM = members.filter((u) => isOnline(u));
-              const offlineM = members.filter((u) => !isOnline(u));
-              const row = (u: string) => (
-                <button
-                  className="member-row"
-                  key={u}
-                  onClick={() => setProfile(u)}
-                >
-                  <span className={`dot ${isOnline(u) ? "on" : "off"}`} />
-                  <Avatar handle={u} url={avatars[u]} size={28} />
-                  <span className="member-info">
-                    <span className="member-name">
-                      {u}
-                      {u === activeGuild?.owner && (
-                        <>
-                          {" "}
-                          <Icon name="crown" size={12} />
-                        </>
-                      )}
-                    </span>
-                    {activities[u] ? (
-                      <span className="member-activity">
-                        <Icon name="gamepad" size={11} /> {activities[u]}
-                      </span>
-                    ) : (
-                      statuses[u] && (
-                        <span className="member-activity">
-                          <Icon name="message" size={11} /> {statuses[u]}
-                        </span>
-                      )
-                    )}
-                  </span>
-                </button>
-              );
-              return (
-                <>
-                  <div className="members-head">
-                    Online — {onlineM.length}
-                  </div>
-                  {onlineM.map(row)}
-                  {offlineM.length > 0 && (
-                    <div className="members-head">
-                      Offline — {offlineM.length}
-                    </div>
-                  )}
-                  {offlineM.map(row)}
-                </>
-              );
-            })()}
-          </div>
-        </aside>
+      {activeGid && showHangout && view.type === "channel" && (
+        <HangoutPanel
+          channelLabel={`${activeGuild?.name ?? "Server"} · lounge`}
+          connected={inVoice}
+          audioAvailable={voiceAudio}
+          participants={participants}
+          speakers={speakers}
+          muted={muted}
+          sharing={sharing}
+          screens={screens}
+          configs={configs}
+          avatars={avatars}
+          members={members}
+          me={identity}
+          isOnline={isOnline}
+          onJoin={() => joinVoice(activeGid)}
+          onLeave={leaveVoice}
+          onToggleMute={() => setMuted((m) => !m)}
+          onToggleShare={() => setSharing((s) => !s)}
+          openProfile={setProfile}
+          onCollapse={() => setShowHangout(false)}
+        />
       )}
       </div>
 
@@ -2614,6 +2489,25 @@ export default function ChatApp({
           </div>
         </div>
       )}
+
+      {/* Persistent audio sink — remote voice tracks attach here and keep
+          playing across views ("talk while you browse"). */}
+      <div ref={voiceSinkRef} className="voice-sink" aria-hidden />
+      {live && inVoice && (
+        <VoiceConnection
+          url={live.url}
+          token={live.token}
+          muted={muted}
+          sharing={sharing}
+          audioEl={voiceSinkRef.current}
+          onState={(s: VoiceState) => {
+            setParticipants(s.participants);
+            setSpeakers(s.speakers);
+            setScreens(s.screens);
+          }}
+          onSharing={(actual: boolean) => setSharing(actual)}
+        />
+      )}
     </div>
   );
 }
@@ -2712,27 +2606,6 @@ function ProfileCard(props: {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Avatar({
-  handle,
-  url,
-  size = 24,
-}: {
-  handle: string;
-  url?: string;
-  size?: number;
-}) {
-  const style = { width: size, height: size } as React.CSSProperties;
-  if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className="avatar-img" style={style} src={url} alt={handle} />;
-  }
-  return (
-    <div className="avatar-initials" style={style}>
-      {handle.slice(0, 2).toUpperCase()}
     </div>
   );
 }
@@ -3070,94 +2943,6 @@ function FriendsPanel(props: {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function VoicePanel(props: {
-  room: string;
-  audioAvailable: boolean;
-  inVoice: boolean;
-  muted: boolean;
-  setMuted: (v: boolean) => void;
-  participants: string[];
-  me: string;
-  avatars: Record<string, string>;
-  configs: Record<string, string>;
-  openProfile: (h: string) => void;
-  join: () => void;
-  leave: () => void;
-}) {
-  return (
-    <div className="panel">
-      <div className="voice-banner">
-        <Icon name="headphones" size={14} />{" "}
-        {props.audioAvailable ? (
-          <>
-            Live audio is ready in <code>{props.room}</code> — press{" "}
-            <strong>Join</strong> to connect your mic.
-          </>
-        ) : (
-          <>
-            Voice shell — the participant list is live, but there’s no audio yet.
-            Set LiveKit env vars to enable real audio in room{" "}
-            <code>{props.room}</code>.
-          </>
-        )}
-      </div>
-
-      <section className="card">
-        <h3>In the room — {props.participants.length}</h3>
-        {props.participants.length === 0 ? (
-          <div className="hint">Nobody here yet. Join to start the room.</div>
-        ) : (
-          <div className="voice-grid">
-            {props.participants.map((u) => (
-              <button
-                className="voice-tile tile-btn"
-                key={u}
-                onClick={() => props.openProfile(u)}
-              >
-                {props.configs[u] ? (
-                  <Avatar3D
-                    config={props.configs[u]}
-                    size={72}
-                    idle={false}
-                    fallback={
-                      <Avatar handle={u} url={props.avatars[u]} size={56} />
-                    }
-                  />
-                ) : (
-                  <Avatar handle={u} url={props.avatars[u]} size={56} />
-                )}
-                <span className="fname">
-                  {u}
-                  {u === props.me ? " (you)" : ""}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="voice-controls">
-          {!props.inVoice ? (
-            <button onClick={props.join}>Join room</button>
-          ) : (
-            <>
-              <button
-                className={props.muted ? "ghost" : ""}
-                onClick={() => props.setMuted(!props.muted)}
-                title="Local only — no audio is transmitted yet"
-              >
-                {props.muted ? "Unmute" : "Mute"}
-              </button>
-              <button className="danger" onClick={props.leave}>
-                Leave
-              </button>
-            </>
-          )}
-        </div>
-      </section>
     </div>
   );
 }
