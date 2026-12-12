@@ -131,6 +131,22 @@ export async function ping(): Promise<{ ok: boolean; error?: string }> {
   }
 }
 
+/**
+ * Keep-alive: perform one real write so Upstash counts the database as active.
+ * Free Upstash databases are archived after ~2 weeks of inactivity, which is
+ * what repeatedly broke server creation ("fetch failed"). A read alone may not
+ * reset the timer reliably, so we write a timestamp. Called by the daily cron.
+ */
+export async function touch(): Promise<{ ok: boolean; durable: boolean; error?: string }> {
+  if (!redis) return { ok: false, durable: false };
+  try {
+    await redis.set("relay:keepalive", Date.now());
+    return { ok: true, durable: true };
+  } catch (e) {
+    return { ok: false, durable: true, error: e instanceof Error ? e.message : "write failed" };
+  }
+}
+
 // ---------- tiny KV abstraction (Redis or in-memory) ----------
 
 interface KV {
