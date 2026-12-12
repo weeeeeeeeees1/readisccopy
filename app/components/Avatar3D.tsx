@@ -273,7 +273,7 @@ function FacialHair({
   }
 }
 
-function AvatarModel({
+export function AvatarModel({
   config,
   speaking,
   idle,
