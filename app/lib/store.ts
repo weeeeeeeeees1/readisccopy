@@ -105,10 +105,12 @@ export function redisUrlInfo() {
   if (!redisUrl) return { present: false as const };
   let scheme = "";
   let isUpstashRest = false;
+  let host = "";
   try {
     const u = new URL(redisUrl);
     scheme = u.protocol.replace(":", ""); // "https" | "http"
     isUpstashRest = u.hostname.endsWith(".upstash.io");
+    host = u.hostname; // e.g. "apricot-apple-12345.upstash.io"
   } catch {
     scheme = "invalid"; // not a parseable URL (e.g. missing scheme)
   }
@@ -116,6 +118,12 @@ export function redisUrlInfo() {
     present: true as const,
     scheme, // expected: "https"
     isUpstashRest, // expected: true for an Upstash REST endpoint
+    // The DB hostname identifies WHICH Upstash database this URL points at, so a
+    // "fetch failed" can be matched against your live DB's REST host (old vs new).
+    // This is not a secret — the auth token lives in a separate env var and is
+    // never exposed here — but it is the single most useful thing for debugging a
+    // stale connection string.
+    host,
     length: redisUrl.length,
   };
 }
